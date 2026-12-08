@@ -1070,20 +1070,36 @@
       recordedLiquidity:cash.balance+bankTransfers+capitalIncreaseLiquidity,
       availableForPurchase,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
       partnerCommitted,partnerPaidFromLedger,partnerFundsStillLiquid,
+      openingCarPurchasesNotInLedger:cash.openingCarPurchasesNotInLedger,
       hasCashReconciliation:cash.hasReconciliation,cashReconciliationDate:cash.latestDate};
   }
 
   function currentCashBalance() {
-    const reconciliations=(cashReconciliations||[]).filter(item=>/^\d{4}-\d{2}-\d{2}$/.test(String(item.reconciliation_date||""))).slice().sort((a,b)=>String(b.reconciliation_date).localeCompare(String(a.reconciliation_date)));
+    const reconciliations=(cashReconciliations||[]).filter(item=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.reconciliation_date||""))).slice().sort((a,b)=>String(b.reconciliation_date).localeCompare(String(a.reconciliation_date)));
     const latest=reconciliations[0]||null;
-    const movements=(financialTransactions||[]).filter(tx=>tx.payment_method==="cash"&&(!latest||String(tx.transaction_date||"")>String(latest.reconciliation_date||"")));
+    const allTransactions=Array.isArray(financialTransactions)?financialTransactions:[];
+    const movements=allTransactions.filter(tx=>tx.payment_method==="cash"&&(!latest||String(tx.transaction_date||"")>String(latest.reconciliation_date||"")));
     const movementNet=movements.reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
-    // Before the first physical cash reconciliation, the showroom started with
-    // its configured opening capital. After reconciliation, counted_cash is the
-    // authoritative baseline and must not be combined with opening capital.
+    // Legacy cars can predate the financial ledger. Their paid acquisition
+    // amounts must be deducted from opening capital exactly once, but only
+    // before the first physical cash reconciliation.
+    const openingCarPurchasesNotInLedger=latest?0:(state.cars||[]).reduce((sum,car)=>{
+      const hasInitialPayment=car.purchaseInitialPayment!==undefined&&car.purchaseInitialPayment!==null&&car.purchaseInitialPayment!=="";
+      const expectedPaid=Math.max(0,Math.min(amount(car.purchasePrice),hasInitialPayment?amount(car.purchaseInitialPayment):amount(car.purchasePrice)));
+      const ledgerPaid=allTransactions.filter(tx=>String(tx.car_id||"")===String(car.id||"")&&
+        ((tx.category==="car_purchase"&&tx.direction==="outflow")||
+         (tx.category==="reversal"&&tx.source_type==="car_purchase"&&tx.direction==="inflow")))
+        .reduce((value,tx)=>value+(tx.category==="car_purchase"?amount(tx.amount):-amount(tx.amount)),0);
+      return sum+Math.max(0,expectedPaid-Math.max(0,ledgerPaid));
+    },0);
+    // Before the first reconciliation, start from opening capital after
+    // deducting legacy paid purchases missing from the ledger. Thereafter,
+    // counted_cash is the authoritative baseline.
     const openingCash=amount(state.appSettings&&state.appSettings.showroomCapitalOpening);
-    const balance=latest?amount(latest.counted_cash)+movementNet:openingCash+movementNet;
-    return {balance,openingCash:latest?0:openingCash,latestDate:latest?latest.reconciliation_date:"",hasReconciliation:Boolean(latest)};
+    const balance=latest?amount(latest.counted_cash)+movementNet:
+      openingCash-openingCarPurchasesNotInLedger+movementNet;
+    return {balance,openingCash:latest?0:openingCash,openingCarPurchasesNotInLedger,
+      latestDate:latest?latest.reconciliation_date:"",hasReconciliation:Boolean(latest)};
   }
 
   function configureNavigationForRole(activeRole) {
@@ -2288,13 +2304,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="summary-line"><span>زيادات رأس المال غير المرتبطة بسيارات (مضمنة بالفعل في رصيد رأس مال المعرض)</span><strong class="' + (showroom.addedCapital>=0?"positive":"negative") + '">' + money(showroom.addedCapital) + '</strong></div>' +
       '<div class="summary-line"><span>السيولة المتاحة لشراء السيارات (الخزينة + البنك + رأس المال غير المستثمر في السيارات)</span><strong class="' + (funds.availableForPurchase>=0?"positive":"negative") + '">' + money(funds.availableForPurchase) + '</strong></div>' +
       '<div class="summary-line"><span>مدفوعات شراء السيارات المسجلة بالفعل (لا تُخصم مرتين)</span><strong>' + money(funds.recordedInventoryPurchases) + '</strong></div>' +
-      '<div class="summary-line"><span>رصيد الخزينة النقدي</span><strong class="' + (funds.cash>=0?"positive":"negative") + '">' + money(funds.cash) + '</strong></div>' +
+      '<div class="summary-line"><span>رصيد الخزينة النقدي بعد احتساب رأس المال الافتتاحي</span><strong class="' + (funds.cash>=0?"positive":"negative") + '">' + money(funds.cash) + '</strong></div>' +
+      '<div class="summary-line"><span>مشتريات سيارات قديمة غير مسجلة في دفتر الحركة (مخصومة من رأس المال الافتتاحي)</span><strong>' + money(funds.openingCarPurchasesNotInLedger) + '</strong></div>' +
       '<div class="summary-line"><span>صافي التحويلات البنكية المسجلة</span><strong class="' + (funds.bankTransfers>=0?"positive":"negative") + '">' + money(funds.bankTransfers) + '</strong></div>' +
       '<div class="summary-line"><span>صافي الشيكات المسجلة (غير مضافة للسيولة)</span><strong>' + money(funds.checks) + '</strong></div>' +
       '<div class="summary-line"><span>أرصدة الشركاء المتاحة حسابيًا بعد استبعاد تمويل السيارات غير المباعة</span><strong>' + money(funds.partnerAvailable) + '</strong></div>' +
       '<div class="summary-line"><span>رأس مال المعرض المتبقي (دفترّي، ويشمل زيادات رأس المال غير المرتبطة بسيارات)</span><strong class="' + (showroom.balance>=0?"positive":"negative") + '">' + money(showroom.balance) + '</strong></div>' +
       '<div class="summary-line"><span>طلبات الموظفين المعلقة</span><strong>' + waitingRequests + '</strong></div>' +
-      '</div><p class="panel-note section-gap">السيولة المتاحة لشراء السيارات تجمع رصيد الخزينة والبنك مع رأس المال غير المستثمر في السيارات والزيادات غير المرتبطة بسيارات. عند شراء سيارة يُخصم الجزء الممول من المعرض؛ وإذا كان سداد الشراء مسجلًا بالفعل في الخزينة أو البنك فلا يُخصم مرة ثانية. عند بيع السيارة تدخل المتحصلات والأرباح من خلال المقبوضات المسجلة بالخزينة أو البنك فقط، ولا يُضاف رصيد السيارة المباعة مرة أخرى من بيان رأس المال. المبالغ غير المحصلة والشيكات غير المحصلة لا تُعامل كسيولة جاهزة للشراء.</p></section>';
+      '</div><p class="panel-note section-gap">رصيد الخزينة يبدأ من رأس المال الافتتاحي، بعد خصم دفعات شراء السيارات القديمة التي لا توجد لها حركة شراء مقابلة في دفتر الحركة، ثم تضاف أو تخصم الحركات النقدية المسجلة. بعد تسجيل أول تقفيل نقدي يصبح الرصيد الفعلي في التقفيل هو نقطة البداية. السيولة المتاحة تضيف صافي البنك والزيادات غير المسجلة فقط، وتستبعد أموال الشركاء المحجوزة لسيارات غير مباعة. المبالغ غير المحصلة والشيكات غير المحصلة لا تُعامل كسيولة جاهزة للشراء.</p></section>';
     return heading("لوحة المتابعة المالية","نظرة واضحة على نشاط المعرض، مع شرح تفصيلي لكل نتيجة.",'<button class="btn btn-outline btn-small" data-action="print">طباعة الملخص</button>') +
       '<div class="kpi-grid">' +
       kpi("إيرادات المبيعات",money(m.sales),m.sold + " سيارة بحالة بيع مسجلة","blue") +
