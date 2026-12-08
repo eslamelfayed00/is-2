@@ -1089,10 +1089,10 @@
     // cash reconciliation supersedes it. Ledger movements already include
     // purchases, collections, and expenses, so do not adjust them twice.
     const purchasePayables=purchasePayablesSummary();
-    // Unpaid showroom vehicle-purchase obligations reduce free purchasing liquidity,
-    // but never alter the cash/bank ledger balance until an actual payment is recorded.
+    // Keep unpaid vehicle-purchase obligations as a separate dashboard figure.
+    // They do not reduce the cash/bank balance or the purchasing-liquidity figure here.
     const availableForPurchase=cash.balance+bankTransfers+capitalIncreaseLiquidity-
-      partnerFundsStillLiquid-purchasePayables.total;
+      partnerFundsStillLiquid;
     return {cash:cash.balance,bankTransfers,checks,capitalIncreaseLiquidity,partnerAvailable,
       recordedLiquidity:cash.balance+bankTransfers+capitalIncreaseLiquidity,
       availableForPurchase,purchasePayables,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
@@ -2348,7 +2348,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="summary-line"><span>أرصدة الشركاء المتاحة حسابيًا بعد استبعاد تمويل السيارات غير المباعة</span><strong>' + money(funds.partnerAvailable) + '</strong></div>' +
       '<div class="summary-line"><span>رأس مال المعرض المتبقي (دفترّي، ويشمل زيادات رأس المال غير المرتبطة بسيارات)</span><strong class="' + (showroom.balance>=0?"positive":"negative") + '">' + money(showroom.balance) + '</strong></div>' +
       '<div class="summary-line"><span>طلبات الموظفين المعلقة</span><strong>' + waitingRequests + '</strong></div>' +
-      '</div><p class="panel-note section-gap">رصيد الخزينة يبدأ من رأس المال الافتتاحي، بعد خصم دفعات شراء السيارات القديمة التي لا توجد لها حركة شراء مقابلة في دفتر الحركة، ثم تضاف أو تخصم الحركات النقدية المسجلة. بعد تسجيل أول تقفيل نقدي يصبح الرصيد الفعلي في التقفيل هو نقطة البداية. السيولة المتاحة تضيف صافي البنك والزيادات غير المسجلة فقط، وتستبعد أموال الشركاء المحجوزة لسيارات غير مباعة وتطرح التزامات شراء السيارات غير المسددة. هذه الالتزامات لا تخصم من رصيد الخزينة إلا عند تسجيل السداد الفعلي. المبالغ غير المحصلة والشيكات غير المحصلة لا تُعامل كسيولة جاهزة للشراء.</p></section>';
+      '</div><p class="panel-note section-gap">رصيد الخزينة يبدأ من رأس المال الافتتاحي، بعد خصم دفعات شراء السيارات القديمة التي لا توجد لها حركة شراء مقابلة في دفتر الحركة، ثم تضاف أو تخصم الحركات النقدية المسجلة. بعد تسجيل أول تقفيل نقدي يصبح الرصيد الفعلي في التقفيل هو نقطة البداية. السيولة المتاحة تضيف صافي البنك والزيادات غير المسجلة فقط، وتستبعد أموال الشركاء المحجوزة لسيارات غير مباعة. التزامات شراء السيارات غير المسددة تظهر في بند مستقل ولا تُخصم من السيولة المتاحة أو رصيد الخزينة؛ تُسجل آثارها النقدية فقط عند دفعها فعليًا. المبالغ غير المحصلة والشيكات غير المحصلة لا تُعامل كسيولة جاهزة للشراء.</p></section>';
     return heading("لوحة المتابعة المالية","نظرة واضحة على نشاط المعرض، مع شرح تفصيلي لكل نتيجة.",'<button class="btn btn-outline btn-small" data-action="print">طباعة الملخص</button>') +
       '<div class="kpi-grid">' +
       kpi("إيرادات المبيعات",money(m.sales),m.sold + " سيارة بحالة بيع مسجلة","blue") +
