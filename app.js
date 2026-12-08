@@ -1715,7 +1715,7 @@
       ? '<button class="btn btn-outline" data-action="reopen-year">إعادة فتح السنة بسبب موثّق</button>'
       : '<button class="btn btn-primary" data-action="close-year"'+(canClose?"":" disabled")+'>اعتماد التقفيل السنوي</button>';
     const previous=state.closings.annual[String(Number(year)-1)];
-    const previousText=previous&&previous.snapshot?'<section class="panel section-gap"><h3>مقارنة مع السنة السابقة</h3><div class="summary-list"><div class="summary-line"><span>صافي نتيجة '+(Number(year)-1)+'</span><strong>'+money(previous.snapshot.netResult)+'</strong></div><div class="summary-line"><span>صافي نتيجة '+year+'</span><strong class="'+(snapshot.netResult>=0?"positive":"negative")+'">'+money(snapshot.netResult)+'</strong></div><div class="summary-line"><span>التغير بين السنتين</span><strong class="'+(snapshot.netResult-previous.snapshot.netResult>=0?"positive":"negative")+'">'+money(snapshot.netResult-previous.snapshot.netResult)+'</strong></div></div></section>':"";
+     const previousText=previous&&previous.snapshot?'<section class="panel section-gap"><h3>مقارنة مع السنة السابقة</h3><div class="summary-list"><div class="summary-line"><span>صافي أرباح المعرض '+(Number(year)-1)+'</span><strong>'+money(snapshotShowroomNetResult(previous.snapshot))+'</strong></div><div class="summary-line"><span>صافي أرباح المعرض '+year+'</span><strong class="'+(snapshotShowroomNetResult(snapshot)>=0?"positive":"negative")+'">'+money(snapshotShowroomNetResult(snapshot))+'</strong></div><div class="summary-line"><span>التغير بين السنتين</span><strong class="'+(snapshotShowroomNetResult(snapshot)-snapshotShowroomNetResult(previous.snapshot)>=0?"positive":"negative")+'">'+money(snapshotShowroomNetResult(snapshot)-snapshotShowroomNetResult(previous.snapshot))+'</strong></div></div></section>':"";
     return heading("التقفيل السنوي","تجميع نتائج السنة من الأشهر المقفلة، ومراجعة صافي الربح والذمم ورأس المال.",'<button class="btn btn-outline btn-small" data-action="print">طباعة التقرير السنوي</button>')+
       '<section class="panel closing-period-picker"><div><strong>السنة المالية</strong><p class="panel-note">يشترط تقفيل كل شهر به حركة مالية قبل اعتماد السنة.</p></div><label>السنة<select id="closeAnnualYearSelect" class="search-input">'+yearOptions+'</select></label></section>'+
       '<div class="closing-status-panel"><div><span class="eyebrow">حالة السنة</span><h3>'+esc(year)+'</h3><p>'+(locked?"تم التقفيل في "+esc(closure.closedAt||"سابقاً"):"السنة مفتوحة للمراجعة")+'</p></div>'+badge(locked?"مقفل":(notEnded?"لم تنته السنة":"جاهز للمراجعة"),locked?"ok":"warn")+'</div>'+
@@ -2234,7 +2234,8 @@
       '<div class="finance-line"><div><strong>أرباح من أشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="positive">' + money(m.profitFromPeople) + '</b></div>' +
       '<div class="finance-line"><div><strong>خسائر لأشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="negative">' + money(m.lossToPeople) + '</b></div>' +
       '<div class="finance-line"><div><strong>صافي عمولات الوساطة</strong><small>العمولات الواردة ناقص العمولات المنصرفة</small></div><b class="' + (m.commissionNet>=0?"positive":"negative") + '">' + money(m.commissionNet) + '</b></div>' +
-<strong>صافي أرباح المعرض</strong>
+       '<div class="finance-line finance-total"><div><strong>صافي أرباح المعرض</strong><small>مجمل ربح السيارات ناقص مصروفات التشغيل، مع الأرباح والخسائر الإضافية، دون عمولات الوساطة</small></div><b class="' + (m.netProfit>=0?"positive":"negative") + '">' + money(m.netProfit) + '</b></div>' +
+       '<div class="finance-line finance-total"><div><strong>إجمالي النتيجة مع عمولات الوساطة</strong><small>صافي أرباح المعرض + صافي عمولات الوساطة</small></div><b class="' + (m.totalResultIncludingBrokerage>=0?"positive":"negative") + '">' + money(m.totalResultIncludingBrokerage) + '</b></div>' +
       '</div></section>';
     const liquidity =
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>الذمم ورأس المال</h3><p class="panel-note">أرصدة قائمة بحسب البيانات المسجلة حاليًا.</p></div></div><div class="summary-list">' +
@@ -2258,7 +2259,9 @@
       '<div class="kpi-grid">' +
       kpi("إيرادات المبيعات",money(m.sales),m.sold + " سيارة بحالة بيع مسجلة","blue") +
       kpi("مجمل ربح السيارات",money(m.grossProfit),"المبيعات ناقص تكلفة السيارات المباعة",m.grossProfit>=0?"green":"red") +
-      kpi("صافي نتيجة النشاط",money(m.netProfit),"بعد مصروفات التشغيل والربح والخسارة",m.netProfit>=0?"green":"red") +
+       kpi("صافي أرباح المعرض",money(m.netProfit),"دون عمولات الوساطة",m.netProfit>=0?"green":"red") +
+       kpi("صافي عمولات الوساطة",money(m.commissionNet),"بند مستقل",m.commissionNet>=0?"green":"red") +
+       kpi("الإجمالي مع الوساطة",money(m.totalResultIncludingBrokerage),"المعرض + صافي الوساطة",m.totalResultIncludingBrokerage>=0?"green":"red") +
       kpi("مصروفات التشغيل",money(m.expenses),"مجموع بنود المصروفات","red") +
       kpi("المبالغ المتبقية",money(m.totalReceivables),"سيارات وذمم مستحقة للمعرض","gold") +
       kpi("السيولة المتاحة لشراء السيارات",money(funds.availableForPurchase),"الخزينة + البنك + رأس المال غير المستثمر في السيارات والزيادات غير المرتبطة بسيارات",(funds.availableForPurchase)>=0?"green":"red") +
@@ -2789,7 +2792,7 @@
       const prevExpenses=operatingExpenseTotal(state.expenses.filter(e=>String(e.date||"").startsWith(prevKey)));
       const prevCapital=state.capital.filter(c=>String(c.date||"").startsWith(prevKey));
       const prevCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>String(tx.transaction_date||"").startsWith(prevKey)));
-reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const prevNet=prevRevenue-prevCost-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
        comparisonData={revenue:prevRevenue,expenses:prevExpenses,net:prevNet,commissionNet:prevCommissionNet};
       comparisonLabel="مقارنة بالشهر السابق ("+prevKey+")";
     }else if(reportYear!=="ALL"&&reportMonth==="ALL"){
@@ -2801,14 +2804,14 @@ reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
       const prevExpenses=operatingExpenseTotal(state.expenses.filter(e=>String(e.date||"").startsWith(prevYear)));
       const prevCapital=state.capital.filter(c=>String(c.date||"").startsWith(prevYear));
       const prevCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>String(tx.transaction_date||"").startsWith(prevYear)));
-reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const prevNet=prevRevenue-prevCost-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
        comparisonData={revenue:prevRevenue,expenses:prevExpenses,net:prevNet,commissionNet:prevCommissionNet};
       comparisonLabel="مقارنة بالسنة السابقة ("+prevYear+")";
     }
     const expenseCategories=new Map();
     expenses.filter(item=>!isVehiclePrepExpense(item)).forEach(item=>{const key=String(item.category||"غير مصنف");expenseCategories.set(key,(expenseCategories.get(key)||0)+amount(item.amount));});
     const categoryRows=Array.from(expenseCategories.entries()).sort((a,b)=>b[1]-a[1]);
-    const comparisonPanel=comparisonData?'<section class="panel section-gap"><h3>مقارنة الأداء بالفترة السابقة</h3><p class="panel-note">'+esc(comparisonLabel)+'</p><div class="kpi-grid">'+kpi("المبيعات السابقة",money(comparisonData.revenue),"للفترة المقارنة","blue")+kpi("المصروفات السابقة",money(comparisonData.expenses),"للفترة المقارنة","red")+kpi("صافي النتيجة السابقة",money(comparisonData.net),"للفترة المقارنة",comparisonData.net>=0?"green":"red")+kpi("تغير صافي النتيجة",money(net-comparisonData.net),"الحالي ناقص السابق",(net-comparisonData.net)>=0?"green":"red")+'</div></section>':'<section class="panel section-gap"><h3>مقارنة الأداء</h3><p class="panel-note">اختر سنة أو شهرًا محددًا لعرض مقارنة تلقائية مع الفترة السابقة.</p></section>';
+     const comparisonPanel=comparisonData?'<section class="panel section-gap"><h3>مقارنة الأداء بالفترة السابقة</h3><p class="panel-note">'+esc(comparisonLabel)+'</p><div class="kpi-grid">'+kpi("أرباح المعرض السابقة",money(comparisonData.net),"دون الوساطة",comparisonData.net>=0?"green":"red")+kpi("عمولات الوساطة السابقة",money(comparisonData.commissionNet),"بند مستقل",comparisonData.commissionNet>=0?"green":"red")+kpi("تغير أرباح المعرض",money(net-comparisonData.net),"الحالي ناقص السابق",(net-comparisonData.net)>=0?"green":"red")+'</div></section>':'<section class="panel section-gap"><h3>مقارنة الأداء</h3><p class="panel-note">اختر سنة أو شهرًا محددًا لعرض مقارنة تلقائية مع الفترة السابقة.</p></section>';
     const expenseAnalysis='<section class="panel section-gap"><h3>تفصيل مصروفات الفترة حسب البند</h3><p class="panel-note">مصروفات الفترة المختارة مرتبة من الأعلى إلى الأقل.</p>'+(categoryRows.length?'<div class="summary-list">'+categoryRows.map(item=>'<div class="summary-line"><span>'+esc(item[0])+'</span><strong>'+money(item[1])+'</strong></div>').join("")+'</div>':empty("لا توجد مصروفات مسجلة في الفترة المحددة."))+'</section>';
     let closingText = "اعرض شهراً محدداً لمعرفة حالة التقفيل.";
     let closingClass = "gold";
