@@ -146,7 +146,7 @@
         {key:"saleDate",label:"تاريخ البيع",type:"date"},
         {key:"saleInitialPayment",label:"المبلغ المدفوع عند البيع (الدفعة الأولى)",type:"number"},
         {key:"salePaymentMethod",label:"طريقة تحصيل الدفعة الأولى",type:"select",options:["نقداً","تحويل بنكي","شيك","بطاقة","أخرى"]},
-        {key:"status",label:"حالة السيارة",type:"select",options:["قيد البيع","خالص الثمن","متبقي","تقسيط","مباع"]},
+        {key:"status",label:"حالة السيارة",type:"select",options:["قيد البيع",{value:"خالص الثمن",label:"البيع بالكاش"},"متبقي","تقسيط","مباع"]},
         {key:"nextDueDate",label:"موعد القسط القادم (اختياري)",type:"date"},
         {key:"customer",label:"اسم العميل"},
         {key:"phone",label:"رقم الهاتف",type:"tel"},
