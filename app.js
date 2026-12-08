@@ -1056,8 +1056,14 @@
       return sum+Math.min(partnerCapital,Math.max(0,Math.max(0,paid)-showroomFunded));
     },0);
     const partnerFundsStillLiquid=Math.max(0,partnerCommitted-partnerPaidFromLedger);
-    const availableForPurchase=cash.balance+bankTransfers+showroom.opening+showroom.addedCapital-
-      capitalIncreaseLedgerNet-showroom.committed+recordedInventoryPurchases-soldCarCapitalReturned-partnerFundsStillLiquid;
+    // Purchasing liquidity is the opening showroom cash/capital plus the net
+    // cash and bank movements recorded since that opening point. Those movements
+    // already include car purchases and sale collections, so do not deduct
+    // inventory commitments or sale principal a second time here.
+    // Add only capital increases missing from the ledger, then exclude partner
+    // contributions still physically held for unsold inventory.
+    const availableForPurchase=cash.balance+bankTransfers+capitalIncreaseLiquidity+
+      showroom.opening-partnerFundsStillLiquid;
     return {cash:cash.balance,bankTransfers,checks,capitalIncreaseLiquidity,partnerAvailable,
       recordedLiquidity:cash.balance+bankTransfers+capitalIncreaseLiquidity,
       availableForPurchase,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
