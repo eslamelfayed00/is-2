@@ -999,7 +999,6 @@
     });
     const partnerRows=partnerBalances();
     const partnerAvailable=partnerRows.reduce((sum,item)=>sum+Math.max(0,item.balance-(committedByPartner.get(item.partner)||0)),0);
-    const showroom=showroomCapitalSummary();
     // Capital increases already reflected in cash/bank must not be counted again
     // through showroom capital. Include both deposits and withdrawals in this offset.
     const capitalIncreaseLedgerNet=capitalIncreaseEntries.reduce((sum,entry)=>{
@@ -1062,8 +1061,11 @@
     // inventory commitments or sale principal a second time here.
     // Add only capital increases missing from the ledger, then exclude partner
     // contributions still physically held for unsold inventory.
-    const availableForPurchase=cash.balance+bankTransfers+capitalIncreaseLiquidity+
-      showroom.opening-partnerFundsStillLiquid;
+    // currentCashBalance already includes opening capital until a physical
+    // cash reconciliation supersedes it. Ledger movements already include
+    // purchases, collections, and expenses, so do not adjust them twice.
+    const availableForPurchase=cash.balance+bankTransfers+capitalIncreaseLiquidity-
+      partnerFundsStillLiquid;
     return {cash:cash.balance,bankTransfers,checks,capitalIncreaseLiquidity,partnerAvailable,
       recordedLiquidity:cash.balance+bankTransfers+capitalIncreaseLiquidity,
       availableForPurchase,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
@@ -1076,8 +1078,12 @@
     const latest=reconciliations[0]||null;
     const movements=(financialTransactions||[]).filter(tx=>tx.payment_method==="cash"&&(!latest||String(tx.transaction_date||"")>String(latest.reconciliation_date||"")));
     const movementNet=movements.reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
-    const balance=latest?amount(latest.counted_cash)+movementNet:(financialTransactions||[]).filter(tx=>tx.payment_method==="cash").reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
-    return {balance,latestDate:latest?latest.reconciliation_date:"",hasReconciliation:Boolean(latest)};
+    // Before the first physical cash reconciliation, the showroom started with
+    // its configured opening capital. After reconciliation, counted_cash is the
+    // authoritative baseline and must not be combined with opening capital.
+    const openingCash=amount(state.appSettings&&state.appSettings.showroomCapitalOpening);
+    const balance=latest?amount(latest.counted_cash)+movementNet:openingCash+movementNet;
+    return {balance,openingCash:latest?0:openingCash,latestDate:latest?latest.reconciliation_date:"",hasReconciliation:Boolean(latest)};
   }
 
   function configureNavigationForRole(activeRole) {
