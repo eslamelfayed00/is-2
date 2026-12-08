@@ -1758,7 +1758,7 @@ function fcPaid(x){return (x.payments||[]).reduce((s,p)=>s+amount(p.amount),0);}
   }
 
   function transactionCategoryLabel(category) {
-    const labels={car_collection:"تحصيل سيارة",car_purchase:"سداد شراء سيارة",car_prep:"سداد تجهيز سيارة",commission_income:"وارد عمولة وساطة بيع سيارة",commission_expense:"منصرف عمولة وساطة بيع سيارة",expense:"مصروف تشغيل",capital_deposit:"إيداع رأس مال",capital_withdrawal:"سحب رأس مال",manual:"حركة أخرى",reversal:"قيد عكسي"};
+    const labels={car_collection:"تحصيل سيارة",car_purchase:"سداد شراء سيارة",car_prep:"سداد تجهيز سيارة",commission_income:"وارد عمولة وساطة بيع سيارة",commission_expense:"منصرف عمولة وساطة بيع سيارة",finance_commission_collection:"تحصيل عمولة تمويل",expense:"مصروف تشغيل",capital_deposit:"إيداع رأس مال",capital_withdrawal:"سحب رأس مال",manual:"حركة أخرى",reversal:"قيد عكسي"};
     return labels[category]||category||"حركة مالية";
   }
   function paymentMethodLabel(method) {
@@ -3419,6 +3419,7 @@ function fcPaid(x){return (x.payments||[]).reduce((s,p)=>s+amount(p.amount),0);}
       rows = state.cars.filter(c=>isSoldCar(c)&&carRemaining(c)>0).map(c=>({customer:c.customer,vehicle:c.model,total:c.salePrice,paid:carPaid(c),remaining:carRemaining(c)}))
         .concat(state.debts.filter(d=>String(d.nature||"").includes("لنا")&&debtRemaining(d)>0).map(d=>({customer:d.partyName,vehicle:d.description,total:d.totalAmount,paid:d.paidAmount,remaining:debtRemaining(d)})));
     }
+    else if(currentView==="financeCommissions") rows=(state.financeCommissions||[]).map(x=>({provider:x.provider,customer:x.customer,vehicle:x.vehicle,financingAmount:x.financingAmount,commissionAmount:x.commissionAmount,disbursedDate:x.disbursedDate,earnedMonth:x.earnedMonth,dueDate:x.dueDate,collected:fcPaid(x),remaining:fcLeft(x)}));
     else if(currentView==="cashbook") rows=financialTransactions.map(tx=>({
       date:tx.transaction_date,direction:tx.direction==="inflow"?"وارد":"منصرف",
       category:transactionCategoryLabel(tx.category),paymentMethod:paymentMethodLabel(tx.payment_method),
