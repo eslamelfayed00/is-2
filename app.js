@@ -202,12 +202,12 @@
       title:"حركة مالية جديدة",
       fields:[
         {key:"date",label:"تاريخ الحركة",type:"date",required:true},
-        {key:"category",label:"نوع الحركة",type:"select",options:["تحصيل من عميل","سداد ثمن شراء سيارة","سداد تجهيز سيارة","وارد عمولة وساطة بيع سيارة","منصرف عمولة وساطة بيع سيارة","حركة واردة أخرى","حركة منصرفة أخرى"],required:true},
+        {key:"category",label:"نوع الحركة",type:"select",options:["تحصيل من عميل","سداد ثمن شراء سيارة","سداد تجهيز سيارة","وارد عمولة وساطة بيع سيارة","منصرف عمولة وساطة بيع سيارة","مصروفات قابلة للاسترداد","مبالغ مستحقة الاسترداد","حركة واردة أخرى","حركة منصرفة أخرى"],required:true},
         {key:"payment_method",label:"طريقة الدفع",type:"select",options:["نقداً","تحويل بنكي","شيك","بطاقة","أخرى"],required:true},
         {key:"amount",label:"المبلغ",type:"number",required:true},
-        {key:"car_id",label:"السيارة المرتبطة (عند الحاجة)",type:"select",options:[]},
+        {key:"car_id",label:"السيارة المرتبطة (عند الحاجة)",type:"select",options:[],showWhen:{field:"category",values:["تحصيل من عميل","سداد ثمن شراء سيارة","سداد تجهيز سيارة","وارد عمولة وساطة بيع سيارة","منصرف عمولة وساطة بيع سيارة"]}},
         {key:"car_external_name",label:"اسم السيارة من خارج المعرض",showWhen:{field:"car_id",value:"__other__"}},
-        {key:"person_name",label:"اسم العميل / التاجر / الوسيط"},
+        {key:"person_name",label:"اسم الشخص / الشركة / الجهة"},
         {key:"reference",label:"رقم الإيصال / المرجع"},
         {key:"description",label:"البيان والملاحظات",type:"textarea",full:true}
       ]
@@ -1823,9 +1823,27 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       renderClosingAuditLog("year",year);
   }
 
-  function transactionCategoryLabel(category) {
+  function transactionCategoryLabel(category,sourceType,direction) {
+    if(sourceType==="reimbursable")return direction==="inflow"?"مبالغ مستحقة الاسترداد":"مصروفات قابلة للاسترداد";
     const labels={car_collection:"تحصيل سيارة",car_purchase:"سداد شراء سيارة",car_prep:"سداد تجهيز سيارة",commission_income:"وارد عمولة وساطة بيع سيارة",commission_expense:"منصرف عمولة وساطة بيع سيارة",finance_commission_collection:"تحصيل عمولة تمويل",expense:"مصروف تشغيل",capital_deposit:"إيداع رأس مال",capital_withdrawal:"سحب رأس مال",manual:"حركة أخرى",reversal:"قيد عكسي"};
     return labels[category]||category||"حركة مالية";
+  }
+  function reimbursableBalances() {
+    const reversed=new Set(financialTransactions.filter(t=>t.reversal_of).map(t=>String(t.reversal_of)));
+    const balances=new Map();
+    financialTransactions.filter(t=>t.source_type==="reimbursable"&&t.category==="manual"&&!t.reversal_of&&!reversed.has(String(t.id))).forEach(t=>{
+      const party=String(t.person_name||"").trim();
+      if(!party)return;
+      const key=party.toLocaleLowerCase();
+      if(!balances.has(key))balances.set(key,{party,balance:0});
+      const entry=balances.get(key);
+      entry.balance+=t.direction==="outflow"?amount(t.amount):-amount(t.amount);
+    });
+    return Array.from(balances.values()).filter(x=>x.balance>0.0001).sort((a,b)=>b.balance-a.balance);
+  }
+  function reimbursableOutstandingForParty(partyName) {
+    const key=String(partyName||"").trim().toLocaleLowerCase();
+    return reimbursableBalances().filter(x=>x.party.toLocaleLowerCase()===key).reduce((sum,x)=>sum+x.balance,0);
   }
   function paymentMethodLabel(method) {
     const labels={cash:"نقداً",bank_transfer:"تحويل بنكي",check:"شيك",card:"بطاقة",other:"غير محدد"};
@@ -1838,7 +1856,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const receiptNo=tx.reference||String(tx.id||"").slice(0,8);
     const title=tx.direction==="inflow"?"إيصال استلام نقدية":"إيصال صرف نقدية";
     const host=$("printReceipt");
-    host.innerHTML='<div class="receipt-sheet"><div class="receipt-brand"><div class="brand-mark">IS</div><div><strong>IS MOTORS</strong><span>نظام الإدارة والحسابات</span></div></div><div class="receipt-heading"><h1>'+title+'</h1><p>رقم الإيصال: '+esc(receiptNo)+'</p></div><div class="receipt-meta"><span>التاريخ: <b>'+dateText(tx.transaction_date)+'</b></span><span>طريقة الدفع: <b>'+esc(paymentMethodLabel(tx.payment_method))+'</b></span></div><div class="receipt-amount"><small>المبلغ</small><strong>'+money(tx.amount)+'</strong></div><div class="receipt-details"><div><span>اسم الطرف</span><strong>'+esc(tx.person_name||"—")+'</strong></div><div><span>نوع الحركة</span><strong>'+esc(transactionCategoryLabel(tx.category))+'</strong></div><div><span>السيارة المرتبطة</span><strong>'+esc(car?car.model:"—")+'</strong></div><div><span>المرجع</span><strong>'+esc(tx.reference||"—")+'</strong></div><div class="receipt-full"><span>البيان</span><strong>'+esc(tx.description||"—")+'</strong></div></div><div class="receipt-note">'+(tx.is_legacy?"حركة مرحّلة من سجلات سابقة.":"تم إصدار هذا الإيصال من دفتر الحركة المالي.")+'</div><div class="receipt-signatures"><div>المستلم / المسلم<br><small>الاسم والتوقيع</small></div><div>اعتماد الإدارة<br><small>التوقيع والختم</small></div></div><footer>IS Motors · إيصال صادر من النظام الإلكتروني</footer></div>';
+    host.innerHTML='<div class="receipt-sheet"><div class="receipt-brand"><div class="brand-mark">IS</div><div><strong>IS MOTORS</strong><span>نظام الإدارة والحسابات</span></div></div><div class="receipt-heading"><h1>'+title+'</h1><p>رقم الإيصال: '+esc(receiptNo)+'</p></div><div class="receipt-meta"><span>التاريخ: <b>'+dateText(tx.transaction_date)+'</b></span><span>طريقة الدفع: <b>'+esc(paymentMethodLabel(tx.payment_method))+'</b></span></div><div class="receipt-amount"><small>المبلغ</small><strong>'+money(tx.amount)+'</strong></div><div class="receipt-details"><div><span>اسم الطرف</span><strong>'+esc(tx.person_name||"—")+'</strong></div><div><span>نوع الحركة</span><strong>'+esc(transactionCategoryLabel(tx.category,tx.source_type,tx.direction))+'</strong></div><div><span>السيارة المرتبطة</span><strong>'+esc(car?car.model:"—")+'</strong></div><div><span>المرجع</span><strong>'+esc(tx.reference||"—")+'</strong></div><div class="receipt-full"><span>البيان</span><strong>'+esc(tx.description||"—")+'</strong></div></div><div class="receipt-note">'+(tx.is_legacy?"حركة مرحّلة من سجلات سابقة.":"تم إصدار هذا الإيصال من دفتر الحركة المالي.")+'</div><div class="receipt-signatures"><div>المستلم / المسلم<br><small>الاسم والتوقيع</small></div><div>اعتماد الإدارة<br><small>التوقيع والختم</small></div></div><footer>IS Motors · إيصال صادر من النظام الإلكتروني</footer></div>';
     translateDOM(host);
     document.body.classList.add("print-receipt-mode");
     const cleanup=()=>{document.body.classList.remove("print-receipt-mode");host.innerHTML="";};
@@ -1860,10 +1878,13 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     ).reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0):0;
     const opening=reconciliation?amount(reconciliation.opening_cash):(previous?amount(previous.counted_cash)+cashSincePrevious:0);
     const expected=reconciliation?amount(reconciliation.expected_cash):opening+daily.cashIn-daily.cashOut;
+    const reimbursable=reimbursableBalances();
+    const reimbursableTotal=reimbursable.reduce((sum,item)=>sum+item.balance,0);
+    const reimbursablePanel='<section class="panel section-gap"><div class="section-title-row"><div><h3>مبالغ مستحقة الاسترداد</h3><p class="panel-note">الرصيد المتبقي لكل شخص أو شركة أو جهة. تسجيل الاسترداد يكون كحركة قبض مستقلة.</p></div><strong class="negative">'+money(reimbursableTotal)+'</strong></div>'+(reimbursable.length?'<div class="summary-list">'+reimbursable.map(item=>'<div class="summary-line"><span>'+esc(item.party)+'</span><strong>'+money(item.balance)+'</strong></div>').join('')+'</div>':empty("لا توجد مبالغ مستحقة للاسترداد حالياً."))+'</section>';
     const cards=rows.slice(0,100).map(t=>{
       const car=state.cars.find(c=>String(c.id)===String(t.car_id||""));
       const sign=t.direction==="inflow"?"+":"−";
-      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):""))+'</div></article>';
+      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):""))+'</div></article>';
     }).join("");
     return heading("دفتر الحركة والخزينة","دفتر موحد للمقبوضات والمدفوعات مع الاحتفاظ بالأثر التاريخي.",'<button class="btn btn-primary btn-small" data-action="add-financial-transaction">+ تسجيل حركة</button>')+
       '<div class="kpi-grid">'+kpi("الوارد خلال الشهر",money(inflow),"من أول الشهر","green")+kpi("المنصرف خلال الشهر",money(outflow),"من أول الشهر","red")+kpi("صافي الحركة",money(inflow-outflow),"الوارد ناقص المنصرف",inflow>=outflow?"blue":"red")+kpi("عدد الحركات",monthRows.length,"حركة خلال الشهر","gold")+'</div>'+
@@ -1872,6 +1893,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="form-grid three section-gap"><label>النقدية الافتتاحية<input id="reconOpeningCash" type="number" min="0" step="0.01" value="'+opening+'" dir="ltr"></label><label>النقدية الفعلية بعد الجرد<input id="reconCountedCash" type="number" min="0" step="0.01" value="'+(reconciliation?amount(reconciliation.counted_cash):"")+'" placeholder="المبلغ الموجود فعلياً" dir="ltr"></label><label>الرصيد المتوقع<input readonly value="'+expected.toFixed(2)+' ج.م"></label><label class="full">ملاحظات<input id="reconNotes" value="'+esc(reconciliation?reconciliation.notes||"":"")+'" placeholder="تفاصيل فرق الخزينة أو الجرد"></label></div>'+
       (reconciliation?'<div class="summary-line section-gap"><span>فرق المطابقة</span><strong class="'+(Math.abs(amount(reconciliation.cash_difference))<0.005?"positive":"negative")+'">'+money(reconciliation.cash_difference)+'</strong></div>':"")+
       '<div class="page-actions section-gap"><button class="btn btn-primary btn-small" data-action="save-reconciliation">حفظ مطابقة اليوم</button></div></section>'+
+      reimbursablePanel+
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>الحركات الأخيرة</h3><p class="panel-note">أحدث 100 حركة محفوظة في الدفتر المالي.</p></div>'+badge(financialTransactions.length+" حركة","gold")+'</div>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد حركات مالية بعد."))+'</section>';
   }
   async function saveCashReconciliation() {
@@ -3204,6 +3226,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         "سداد تجهيز سيارة":{direction:"outflow",category:"car_prep",source_type:"car_prep",requiresCar:true},
         "وارد عمولة وساطة بيع سيارة":{direction:"inflow",category:"commission_income",source_type:"broker_commission",requiresCar:false},
         "منصرف عمولة وساطة بيع سيارة":{direction:"outflow",category:"commission_expense",source_type:"broker_commission",requiresCar:false},
+        "مصروفات قابلة للاسترداد":{direction:"outflow",category:"manual",source_type:"reimbursable",requiresCar:false},
+        "مبالغ مستحقة الاسترداد":{direction:"inflow",category:"manual",source_type:"reimbursable",requiresCar:false},
         "حركة واردة أخرى":{direction:"inflow",category:"manual",source_type:"manual",requiresCar:false},
         "حركة منصرفة أخرى":{direction:"outflow",category:"manual",source_type:"manual",requiresCar:false}
       };
@@ -3219,6 +3243,18 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(definition.requiresCar && !car){
         toast("اختر السيارة المرتبطة بهذه الحركة.", "error");
         return;
+      }
+      const partyName=String(data.person_name||"").trim();
+      if(definition.source_type==="reimbursable"&&!partyName){
+        toast("اكتب اسم الشخص أو الشركة أو الجهة المرتبط بها مبلغ الاسترداد.", "error");
+        return;
+      }
+      if(data.category==="مبالغ مستحقة الاسترداد"){
+        const outstanding=reimbursableOutstandingForParty(partyName);
+        if(amountValue>outstanding+0.0001){
+          toast("مبلغ الاسترداد أكبر من المستحق لهذا الطرف ("+money(outstanding)+").", "error");
+          return;
+        }
       }
       if(data.car_id==="__other__" && !["وارد عمولة وساطة بيع سيارة","منصرف عمولة وساطة بيع سيارة"].includes(data.category)){
         toast("اختيار سيارة أخرى متاح لحركات عمولات الوساطة فقط.","error");return;
@@ -3245,7 +3281,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
           transaction_date:data.date,direction:definition.direction,category:definition.category,
           payment_method:dbPaymentMethod(data.payment_method),amount:amountValue,
           car_id:car?String(car.id):null,
-          person_name:data.person_name || (car?car.customer||"": ""),
+          person_name:partyName || (car?car.customer||"": ""),
           description:[data.description || data.category,externalCarName?"السيارة: "+externalCarName:""].filter(Boolean).join(" — "),
           reference:data.reference || null,
           source_type:definition.source_type,source_id:car?String(car.id):null,is_legacy:false
