@@ -1149,6 +1149,7 @@
     const sold = cars.filter(isSoldCar);
     const inventory = cars.filter(c => !isSoldCar(c));
     const sales = sold.reduce((sum,c) => sum + amount(c.salePrice), 0);
+    const salesCollected = sold.reduce((sum,c) => sum + carPaid(c), 0);
     const soldCost = sold.reduce((sum,c) => sum + amount(c.purchasePrice) + amount(c.prepCost), 0);
     const purchase = cars.reduce((sum,c) => sum + amount(c.purchasePrice) + amount(c.prepCost), 0);
     const profit = sales - soldCost;
@@ -1167,7 +1168,7 @@
     const totalResultIncludingBrokerage = netProfit+commissionNet;
     return {
       cars:cars.length, inventory:inventory.length, sold:sold.length,
-      sales, soldCost, purchase, profit, grossProfit:profit, netProfit, totalResultIncludingBrokerage,
+      sales, salesCollected, soldCost, purchase, profit, grossProfit:profit, netProfit, totalResultIncludingBrokerage,
       carRemainingTotal, receivableDebts, payableDebts, expenses, capitalIn, capitalOut,
       profitFromPeople, lossToPeople, profitLossNet, commissionNet, capitalNet,
       totalReceivables:carRemainingTotal+receivableDebts
@@ -1314,6 +1315,11 @@
     };
     return {
       cars:(state.cars || []).filter(inside),
+      salesCars:(state.cars || []).filter(car=>{
+        if(!isSoldCar(car))return false;
+        const date=String(car.saleDate||car.date||"").slice(0,10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=startDate&&date<=endDate;
+      }),
       expenses:(state.expenses || []).filter(inside),
       debts:(state.debts || []).filter(inside),
       capital:(state.capital || []).filter(inside),
@@ -1342,11 +1348,16 @@
 
   function buildPeriodSnapshot(startDate,endDate,label) {
     const rows = periodRecords(startDate,endDate);
-    const sold = rows.cars.filter(isSoldCar);
-    const inventory = rows.cars.filter(car=>!isSoldCar(car));
+    const sold = rows.salesCars;
+    const inventory = (state.cars||[]).filter(car=>{
+      const acquired=recordDate(car);
+      const soldDate=String(car.saleDate||car.date||"").slice(0,10);
+      return acquired && acquired<=endDate && (!isSoldCar(car)||soldDate>endDate);
+    });
     const sales = sold.reduce((sum,car)=>sum+amount(car.salePrice),0);
     const soldCost = sold.reduce((sum,car)=>sum+amount(car.purchasePrice)+amount(car.prepCost),0);
     const allPurchaseCost = rows.cars.reduce((sum,car)=>sum+amount(car.purchasePrice)+amount(car.prepCost),0);
+    const inventoryCost = inventory.reduce((sum,car)=>sum+amount(car.purchasePrice)+amount(car.prepCost),0);
     const operatingExpenses = operatingExpenseTotal(rows.expenses);
     const profitFromPeople = rows.capital.filter(entry=>entry.profitLossType==="ربح من شخص").reduce((sum,entry)=>sum+amount(entry.profitLossAmount),0);
     const lossToPeople = rows.capital.filter(entry=>entry.profitLossType==="خسارة لشخص").reduce((sum,entry)=>sum+amount(entry.profitLossAmount),0);
@@ -1355,12 +1366,12 @@
     const commissionNet=commissionNetForTransactions(periodCommissionTransactions);
     const netResult = grossProfit-operatingExpenses+profitFromPeople-lossToPeople;
     const totalResultIncludingBrokerage = netResult+commissionNet;
-    const carReceivables = rows.cars.reduce((sum,car)=>sum+carRemaining(car),0);
+    const carReceivables = sold.reduce((sum,car)=>sum+carRemaining(car),0);
     const receivableDebts = rows.debts.filter(debt=>String(debt.nature||"").includes("لنا")).reduce((sum,debt)=>sum+debtRemaining(debt),0);
     const payableDebts = rows.debts.filter(debt=>String(debt.nature||"").includes("علينا")).reduce((sum,debt)=>sum+debtRemaining(debt),0);
     const capitalIn = rows.capital.reduce((sum,entry)=>sum+amount(entry.deposited),0);
     const capitalOut = rows.capital.reduce((sum,entry)=>sum+amount(entry.withdrawn),0);
-    const carPaidToDate = rows.cars.reduce((sum,car)=>sum+carPaid(car),0);
+    const carPaidToDate = sold.reduce((sum,car)=>sum+carPaid(car),0);
     const periodTransactions=periodCommissionTransactions;
     const flowSum=(list,direction)=>list.filter(tx=>tx.direction===direction).reduce((sum,tx)=>sum+amount(tx.amount),0);
     const cashIn=flowSum(periodTransactions.filter(tx=>tx.payment_method==="cash"),"inflow");
@@ -1387,7 +1398,7 @@
     const cashDifferenceTotal=reconciliations.reduce((sum,item)=>sum+amount(item.cash_difference),0);
     return {
       label,startDate,endDate,
-      profitBreakdownVersion:2,
+      profitBreakdownVersion:3,
       calculatedAt:new Date().toISOString(),
       counts:{
         cars:rows.cars.length,soldCars:sold.length,inventoryCars:inventory.length,
@@ -1396,7 +1407,7 @@
         legacyMovements:periodTransactions.filter(tx=>tx.is_legacy).length,
         cashReconciliations:reconciliations.length,unreconciledCashDays:unreconciledCashDates.length
       },
-      sales,soldCost,allPurchaseCost,inventoryCost:allPurchaseCost-soldCost,
+      sales,soldCost,allPurchaseCost,inventoryCost,
       grossProfit,operatingExpenses,profitFromPeople,lossToPeople,commissionNet,netResult,totalResultIncludingBrokerage,
       carReceivables,receivableDebts,payableDebts,totalReceivables:carReceivables+receivableDebts,
       carPaidToDate,capitalIn,capitalOut,capitalNet:capitalIn-capitalOut+profitFromPeople-lossToPeople,
@@ -1411,6 +1422,7 @@
       })),
       sourceIds:{
         cars:rows.cars.map(item=>String(item.id)),
+        salesCars:sold.map(item=>String(item.id)),
         expenses:rows.expenses.map(item=>String(item.id)),
         debts:rows.debts.map(item=>String(item.id)),
         capital:rows.capital.map(item=>String(item.id)),
@@ -1436,11 +1448,17 @@
 
   function activityMonthsForYear(year) {
     const keys = new Set();
-    const groups = [state.cars || [],state.expenses || [],state.debts || [],state.capital || [],state.partnerMovements || []];
+    const groups = [state.expenses || [],state.debts || [],state.capital || [],state.partnerMovements || []];
     groups.forEach(group=>group.forEach(item=>{
       const key = monthKey(recordDate(item));
       if (key && key.slice(0,4)===String(year)) keys.add(key);
     }));
+    (state.cars||[]).forEach(car=>{
+      [recordDate(car),String(car.saleDate||"").slice(0,10)].forEach(date=>{
+        const key=monthKey(date);
+        if(key&&key.slice(0,4)===String(year))keys.add(key);
+      });
+    });
     return Array.from(keys).sort();
   }
 
@@ -1486,7 +1504,7 @@
   function renderClosingSnapshot(snapshot) {
     if (!snapshot) return '<div class="empty-state">هذا تقفيل قديم لا يحتوي على لقطة رقمية ثابتة؛ لا يمكن عرض سجلاته الحالية على أنها أرقام تاريخية معتمدة.</div>';
     const lines = [
-      ["إيرادات بيع السيارات",snapshot.sales,"positive","مجموع أسعار السيارات التي سُجلت بحالة بيع داخل الفترة."],
+      ["إيرادات بيع السيارات",snapshot.sales,"positive","مجموع أسعار السيارات التي تم بيعها فعليًا خلال الفترة بحسب تاريخ البيع."],
       ["تكلفة السيارات المباعة",snapshot.soldCost,"","الشراء والتجهيز للسيارات المباعة في الفترة."],
       ["المخزون غير المباع",snapshot.inventoryCost,"","قيمة الشراء والتجهيز للسيارات التي لم تُسجل كمباعة."],
       ["مجمل ربح أو خسارة السيارات",snapshot.grossProfit,snapshot.grossProfit>=0?"positive":"negative","الإيرادات ناقص تكلفة السيارات المباعة."],
@@ -2229,6 +2247,7 @@
       badge("محسوب من السجلات الحالية","ok") + '</div>' +
       '<div class="finance-breakdown">' +
       '<div class="finance-line"><div><strong>إيرادات بيع السيارات</strong><small>إجمالي سعر بيع السيارات ذات حالة بيع مسجلة</small></div><b class="positive">' + money(m.sales) + '</b>' + formulaDetail("إيرادات البيع","مجموع أسعار بيع السيارات المباعة","يتم احتساب السيارة عندما تكون حالتها كاش أو متبقي أو تقسيط أو مباع. لا تدخل السيارات التي ما زالت قيد البيع.") + '</div>' +
+      '<div class="finance-line"><div><strong>التحصيل الفعلي من المبيعات</strong><small>إجمالي ما تم تحصيله من العملاء على السيارات المباعة</small></div><b class="positive">' + money(m.salesCollected) + '</b>' + formulaDetail("التحصيل الفعلي","مجموع دفعات العملاء المسجلة في دفتر التحصيلات","هذا هو النقد المحصل فعلًا، ولا يشمل المبالغ المتبقية غير المسددة.") + '</div>' +
       '<div class="finance-line"><div><strong>تكلفة السيارات المباعة</strong><small>شراء السيارة مضافًا إليه التجهيز</small></div><b>' + money(m.soldCost) + '</b>' + formulaDetail("تكلفة السيارات المباعة","سعر الشراء + مصاريف التجهيز للسيارات المباعة","تُحسب التكلفة على السيارات التي دخلت في المبيعات، بينما السيارات غير المباعة تظهر كقيمة مخزون منفصلة.") + '</div>' +
       '<div class="finance-line"><div><strong>مجمل ربح أو خسارة السيارات</strong><small>قبل خصم مصروفات التشغيل</small></div><b class="' + (m.grossProfit>=0?"positive":"negative") + '">' + money(m.grossProfit) + '</b>' + formulaDetail("مجمل الربح","إيرادات البيع − تكلفة السيارات المباعة","الرقم لا يخصم الإيجار والرواتب وبقية مصروفات التشغيل بعد.") + '</div>' +
       '<div class="finance-line"><div><strong>مصروفات التشغيل</strong><small>كل المصروفات المسجلة</small></div><b class="negative">' + money(m.expenses) + '</b>' + formulaDetail("مصروفات التشغيل","مجموع مبالغ المصروفات المسجلة","يشمل البنود المسجلة في صفحة المصروفات فقط.") + '</div>' +
@@ -2240,6 +2259,7 @@
       '</div></section>';
     const liquidity =
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>الذمم ورأس المال</h3><p class="panel-note">أرصدة قائمة بحسب البيانات المسجلة حاليًا.</p></div></div><div class="summary-list">' +
+      '<div class="summary-line"><span>إجمالي التحصيل الفعلي من العملاء</span><strong class="positive">' + money(m.salesCollected) + '</strong></div>' +
       '<div class="summary-line"><span>مبالغ متبقية على العملاء في السيارات</span><strong class="negative">' + money(m.carRemainingTotal) + '</strong></div>' +
       '<div class="summary-line"><span>ذمم مستحقة للمعرض</span><strong class="negative">' + money(m.receivableDebts) + '</strong></div>' +
       '<div class="summary-line"><span>ذمم مستحقة على المعرض</span><strong>' + money(m.payableDebts) + '</strong></div>' +
@@ -2747,6 +2767,7 @@
   function renderReports() {
     const allYears = Array.from(new Set(
       [].concat(state.cars.map(x=>String(x.date||"").slice(0,4)),
+        state.cars.filter(isSoldCar).map(x=>String(x.saleDate||x.date||"").slice(0,4)),
         state.expenses.map(x=>String(x.date||"").slice(0,4)),
         state.capital.map(x=>String(x.date||"").slice(0,4)),
         state.debts.map(x=>String(x.dueDate||x.date||"").slice(0,4)))
@@ -2768,26 +2789,30 @@
     const expenses = state.expenses.filter(e=>inPeriod(e.date));
     const debts = state.debts.filter(d=>inPeriod(d.date || d.dueDate));
     const capital = state.capital.filter(c=>inPeriod(c.date));
-    const sold = cars.filter(isSoldCar);
+    const sold = state.cars.filter(c=>isSoldCar(c)&&inPeriod(c.saleDate||c.date));
     const revenue = sold.reduce((s,c)=>s+amount(c.salePrice),0);
     const cost = sold.reduce((s,c)=>s+amount(c.purchasePrice)+amount(c.prepCost),0);
     const gross = revenue-cost;
     const expenseTotal = operatingExpenseTotal(expenses);
-    const carRemainingTotal = cars.reduce((s,c)=>s+carRemaining(c),0);
+    const carRemainingTotal = sold.reduce((s,c)=>s+carRemaining(c),0);
     const debtRemainingTotal = debts.filter(d=>String(d.nature||"").includes("لنا")).reduce((s,d)=>s+debtRemaining(d),0);
     const capitalIn = capital.reduce((s,c)=>s+amount(c.deposited),0);
     const capitalOut = capital.reduce((s,c)=>s+amount(c.withdrawn),0);
     const profitFromPeople = capital.filter(c=>c.profitLossType==="ربح من شخص").reduce((s,c)=>s+amount(c.profitLossAmount),0);
     const lossToPeople = capital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((s,c)=>s+amount(c.profitLossAmount),0);
-    const commissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>inPeriod(tx.transaction_date)));
+    const reportTransactions=(financialTransactions||[]).filter(tx=>inPeriod(tx.transaction_date));
+    const commissionNet=commissionNetForTransactions(reportTransactions);
+    const collectionTransactions=reportTransactions.filter(tx=>
+      tx.category==="car_collection" || (tx.category==="reversal"&&["car","car_collection","car_cash","car_sale_payment"].includes(tx.source_type))
+    );
+    const collectionsInPeriod=collectionTransactions.reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
      const net = gross-expenseTotal+profitFromPeople-lossToPeople;
      const totalResultIncludingBrokerage=net+commissionNet;
     let comparisonData=null,comparisonLabel="";
     if(reportYear!=="ALL"&&reportMonth!=="ALL"){
       const prevDate=new Date(Number(reportYear),Number(reportMonth)-2,1);
       const prevKey=prevDate.getFullYear()+"-"+String(prevDate.getMonth()+1).padStart(2,"0");
-      const prevCars=state.cars.filter(c=>String(c.date||"").startsWith(prevKey));
-      const prevSold=prevCars.filter(isSoldCar);
+      const prevSold=state.cars.filter(c=>isSoldCar(c)&&String(c.saleDate||c.date||"").startsWith(prevKey));
       const prevRevenue=prevSold.reduce((sum,c)=>sum+amount(c.salePrice),0);
       const prevCost=prevSold.reduce((sum,c)=>sum+amount(c.purchasePrice)+amount(c.prepCost),0);
       const prevExpenses=operatingExpenseTotal(state.expenses.filter(e=>String(e.date||"").startsWith(prevKey)));
@@ -2798,8 +2823,7 @@
       comparisonLabel="مقارنة بالشهر السابق ("+prevKey+")";
     }else if(reportYear!=="ALL"&&reportMonth==="ALL"){
       const prevYear=String(Number(reportYear)-1);
-      const prevCars=state.cars.filter(c=>String(c.date||"").startsWith(prevYear));
-      const prevSold=prevCars.filter(isSoldCar);
+      const prevSold=state.cars.filter(c=>isSoldCar(c)&&String(c.saleDate||c.date||"").startsWith(prevYear));
       const prevRevenue=prevSold.reduce((sum,c)=>sum+amount(c.salePrice),0);
       const prevCost=prevSold.reduce((sum,c)=>sum+amount(c.purchasePrice)+amount(c.prepCost),0);
       const prevExpenses=operatingExpenseTotal(state.expenses.filter(e=>String(e.date||"").startsWith(prevYear)));
@@ -2829,7 +2853,8 @@
     return heading("التقارير والتقفيل","تقرير مشتريات ومبيعات ومصروفات ونتيجة الفترة من السجلات الحالية.",
       '<button class="btn btn-outline btn-small" data-action="print">طباعة / حفظ PDF</button><select id="reportYear" class="search-input" style="width:auto">' + yearsHtml + '</select><select id="reportMonth" class="search-input" style="width:auto"' + (reportYear==="ALL"?" disabled":"") + '>' + monthsHtml + '</select>') +
       '<div class="kpi-grid">' +
-      kpi("إيرادات بيع السيارات",money(revenue),"السيارات المسجلة كمباعة بالفترة","green") +
+      kpi("إيرادات بيع السيارات",money(revenue),"السيارات المسجلة كمباعة بتاريخ البيع داخل الفترة","green") +
+      kpi("التحصيلات الفعلية خلال الفترة",money(collectionsInPeriod),"دفعات العملاء المسجلة في دفتر الحركة","blue") +
       kpi("تكلفة السيارات المباعة",money(cost),"شراء وتجهيز السيارات المباعة","") +
       kpi("مجمل ربح / خسارة السيارات",money(gross),"قبل المصروفات التشغيلية",gross>=0?"gold":"red") +
       kpi("مصروفات الفترة",money(expenseTotal),"مصروفات التشغيل","red") +
@@ -2839,7 +2864,7 @@
       '</div><div class="two-col"><section class="panel"><h3>ملخص حركة الفترة</h3><div class="summary-list">' +
       '<div class="summary-line"><span>عدد السيارات المسجلة</span><strong>' + cars.length + '</strong></div>' +
       '<div class="summary-line"><span>عدد السيارات المباعة</span><strong>' + sold.length + '</strong></div>' +
-      '<div class="summary-line"><span>إجمالي المبالغ المتبقية للسيارات</span><strong class="negative">' + money(carRemainingTotal) + '</strong></div>' +
+      '<div class="summary-line"><span>المتبقي حاليًا على السيارات المباعة في الفترة</span><strong class="negative">' + money(carRemainingTotal) + '</strong></div>' +
       '<div class="summary-line"><span>الذمم المستحقة للمعرض</span><strong class="negative">' + money(debtRemainingTotal) + '</strong></div>' +
       '<div class="summary-line"><span>إيداعات رأس المال</span><strong class="positive">' + money(capitalIn) + '</strong></div>' +
       '<div class="summary-line"><span>مسحوبات رأس المال</span><strong class="negative">' + money(capitalOut) + '</strong></div>' +
@@ -3067,7 +3092,9 @@
       data.salePrice=0;data.saleInitialPayment=0;data.salePaymentMethod="نقداً";data.saleDate="";
       data.status="قيد البيع";data.customer="";data.phone="";data.nextDueDate="";
     }
-    const originalDate = recordDate(originalRecord);
+    const originalDate = editorType==="carSale"
+      ? recordDate({date:originalRecord&&(originalRecord.saleDate||originalRecord.date)})
+      : recordDate(originalRecord);
     const proposedDate = editorType==="carSale"?recordDate({date:data.saleDate}):recordDate(data);
     if (isPeriodLocked(originalDate) || isPeriodLocked(proposedDate)) {
       toast("هذه الفترة مقفلة. لا يمكن إضافة أو تعديل سجلات فيها قبل إعادة فتح التقفيل بسبب موثّق.", "error");
@@ -3377,7 +3404,7 @@
 
   function exportCsv() {
     let rows = [], filename = currentView + ".csv";
-    if (currentView==="cars") rows = state.cars.map(c=>({date:c.date,model:c.model,customer:c.customer,phone:c.phone,purchasePrice:c.purchasePrice,partnerName:c.partnerName,partnerContribution:c.partnerContribution,prepCost:c.prepCost,salePrice:c.salePrice,paidAmount:carPaid(c),remaining:carRemaining(c),status:c.status,notes:c.notes}));
+    if (currentView==="cars") rows = state.cars.map(c=>({date:c.date,saleDate:c.saleDate,model:c.model,customer:c.customer,phone:c.phone,purchasePrice:c.purchasePrice,partnerName:c.partnerName,partnerContribution:c.partnerContribution,prepCost:c.prepCost,salePrice:c.salePrice,paidAmount:carPaid(c),remaining:carRemaining(c),status:c.status,notes:c.notes}));
     else if (currentView==="expenses") rows = state.expenses.map(e=>({date:e.date,category:e.category,vehicle:(state.cars.find(car=>String(car.id)===String(e.carId||""))||{}).model||"",description:e.description,amount:e.amount,addedToVehiclePreparation:e.carPrepApplied||0,paymentMethod:e.paymentMethod,recipient:e.recipient,notes:e.notes}));
     else if (currentView==="debts") rows = state.debts.map(d=>({partyName:d.partyName,nature:d.nature,description:d.description,totalAmount:d.totalAmount,paidAmount:d.paidAmount,remaining:debtRemaining(d),dueDate:d.dueDate,status:d.status,phone:d.phone}));
     else if (currentView==="capital") rows = state.capital.map(c=>({date:c.date,partner:c.partner,movementType:c.movementType,deposited:c.deposited,withdrawn:c.withdrawn,profitLossType:c.profitLossType,profitLossAmount:c.profitLossAmount,method:c.method,receiptNo:c.receiptNo,description:c.description}));
