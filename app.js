@@ -2215,7 +2215,7 @@
       '<div class="finance-line"><div><strong>مصروفات التشغيل</strong><small>كل المصروفات المسجلة</small></div><b class="negative">' + money(m.expenses) + '</b>' + formulaDetail("مصروفات التشغيل","مجموع مبالغ المصروفات المسجلة","يشمل البنود المسجلة في صفحة المصروفات فقط.") + '</div>' +
       '<div class="finance-line"><div><strong>أرباح من أشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="positive">' + money(m.profitFromPeople) + '</b></div>' +
       '<div class="finance-line"><div><strong>خسائر لأشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="negative">' + money(m.lossToPeople) + '</b></div>' +
-      '<div class="finance-line"><div><strong>صافي عمولات الوساطة</strong><small>العمولات الواردة ناقص العمولات المنصرفة</small></div><b class="' + (m.commissionNet>=0?"positive":"negative") + '">'' + money(m.commissionNet) + '</b></div>' +
+      '<div class="finance-line"><div><strong>صافي عمولات الوساطة</strong><small>العمولات الواردة ناقص العمولات المنصرفة</small></div><b class="' + (m.commissionNet>=0?"positive":"negative") + '">' + money(m.commissionNet) + '</b></div>' +
       '<div class="finance-line finance-total"><div><strong>صافي نتيجة النشاط</strong><small>بعد مصروفات التشغيل والأرباح والخسائر وعمولات الوساطة</small></div><b class="' + (m.netProfit>=0?"positive":"negative") + '">' + money(m.netProfit) + '</b>' + formulaDetail("صافي نتيجة النشاط","مجمل ربح السيارات − المصروفات + أرباح الأشخاص − خسائر الأشخاص","هذه نتيجة تشغيلية مبسطة وفق الحقول الموجودة حاليًا، وليست قائمة تدفقات نقدية أو ميزانية عمومية.") + '</div>' +
       '</div></section>';
     const liquidity =
