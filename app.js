@@ -73,7 +73,7 @@
   document.querySelectorAll(".language-select").forEach(select=>{select.value=uiLanguage;});
 
   const emptyState = () => ({
-    cars: [], expenses: [], debts: [], capital: [], partnerMovements: [],
+    cars: [], expenses: [], debts: [], capital: [], partnerMovements: [], financeCommissions: [],
     closings: {annual:{}, halves:{}, months:{}, snapshots:[]},
     documents: [], actualCash: null, periodFilter: {type:"ALL", year:new Date().getFullYear(), month:new Date().getMonth()+1},
     appSettings: {name:"IS Motors"}
@@ -83,7 +83,7 @@
     receivables:"المبالغ المتبقية", debts:"الذمم والأقساط",
     capital:"رأس المال والخزينة", partners:"حركة الشركاء",
     cashbook:"دفتر الحركة والخزينة", inventory:"مخزون السيارات والأرباح",
-    customers:"حسابات العملاء", reminders:"التنبيهات والاستحقاقات",
+    customers:"حسابات العملاء", financeCommissions:"عمولات التمويل", reminders:"التنبيهات والاستحقاقات",
     audit:"سجل المراجعة", trash:"سلة المحذوفات", backups:"النسخ الاحتياطي", management:"اقتراحات الإدارة", staff:"الموظفون والصلاحيات", attendance:"الحضور والانصراف", employeeCustomers:"ملفات العملاء", hr:"إدارة الموارد البشرية",
     reports:"التقارير والتقفيل", monthlyClosing:"التقفيل الشهري",
     yearlyClosing:"التقفيل السنوي", requests:"طلبات الموظفين", settings:"الإعدادات والروابط"
@@ -516,7 +516,7 @@
     Object.keys(base).forEach((key) => {
       if (incoming[key] !== undefined && incoming[key] !== null) base[key] = incoming[key];
     });
-    ["cars","expenses","debts","capital","partnerMovements","documents"].forEach((key) => {
+    ["cars","expenses","debts","capital","partnerMovements","documents","financeCommissions"].forEach((key) => {
       if (!Array.isArray(base[key])) base[key] = [];
     });
     if (!base.closings || typeof base.closings !== "object") base.closings = {};
@@ -1144,6 +1144,7 @@
     ).reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
   }
 
+function fcPaid(x){return (x.payments||[]).reduce((s,p)=>s+amount(p.amount),0);}function fcLeft(x){return Math.max(0,amount(x.commissionAmount)-fcPaid(x));}function fcIncome(a,b){return (state.financeCommissions||[]).filter(x=>x.status!=="cancelled"&&x.disbursedDate>=a&&x.disbursedDate<=b).reduce((s,x)=>s+amount(x.commissionAmount),0);}function fcDue(d,cycle,n){const x=new Date(d+"T12:00:00");if(cycle==="days")x.setDate(x.getDate()+n);else x.setMonth(x.getMonth()+2,0);return x.toISOString().slice(0,10);}function renderFinanceCommissions(){const a=state.financeCommissions||[],e=a.reduce((s,x)=>s+amount(x.commissionAmount),0),p=a.reduce((s,x)=>s+fcPaid(x),0),l=a.reduce((s,x)=>s+fcLeft(x),0),g=new Map();a.forEach(x=>{const v=g.get(x.provider)||{e:0,p:0,l:0};v.e+=amount(x.commissionAmount);v.p+=fcPaid(x);v.l+=fcLeft(x);g.set(x.provider,v);});const summary=Array.from(g.entries()).map(([k,v])=>'<div class="summary-line"><span>'+esc(k)+'</span><strong>مستحق '+money(v.e)+' · محصل '+money(v.p)+' · متبقي '+money(v.l)+'</strong></div>').join("");const cards=a.map(x=>'<article class="data-card"><div class="data-card-head"><strong>'+esc(x.provider)+' · '+esc(x.customer||"بدون عميل")+'</strong>'+badge(fcLeft(x)?"مستحق":"تم التحصيل",fcLeft(x)?"gold":"ok")+'</div><p>السيارة: '+esc(x.vehicle||"غير مرتبطة")+' · مبلغ التمويل '+money(x.financingAmount)+'</p><div class="data-card-grid"><div class="data-cell"><span>صرف التمويل</span><strong>'+dateText(x.disbursedDate)+'</strong></div><div class="data-cell"><span>العمولة</span><strong>'+money(x.commissionAmount)+'</strong></div><div class="data-cell"><span>المحصل</span><strong>'+money(fcPaid(x))+'</strong></div><div class="data-cell"><span>المتبقي</span><strong>'+money(fcLeft(x))+'</strong></div><div class="data-cell"><span>موعد التسوية</span><strong>'+dateText(x.dueDate)+'</strong></div></div>'+(fcLeft(x)?'<button class="btn btn-primary btn-small" data-action="fc-collect" data-id="'+esc(x.id)+'">تسجيل تحصيل</button>':"")+'</article>').join("");return heading("عمولات التمويل البنكي وشركات التمويل","تُسجل بعد صرف التمويل، سواء السيارة من المعرض أو من خارجه أو بدون ربط بسيارة.",'<button class="btn btn-primary btn-small" data-action="fc-add">+ عملية تمويل</button>')+'<div class="kpi-grid">'+kpi("المستحق",money(e),"عمولات تمويل","green")+kpi("المحصل",money(p),"دخل الخزينة","blue")+kpi("المتبقي",money(l),"على البنوك والشركات","gold")+'</div><section class="panel section-gap"><h3>كشف حسب البنك / الشركة</h3><div class="summary-list">'+(summary||"لا توجد بيانات")+'</div></section><div class="data-list">'+cards+'</div>';}async function fcAdd(){const provider=prompt("البنك / شركة التمويل");if(!provider)return;const customer=prompt("اسم العميل (اختياري)")||"",source=prompt("مصدر السيارة: showroom / external / none","external");if(!["showroom","external","none"].includes(source))throw Error("مصدر السيارة غير صحيح");let vehicle="",carId="";if(source==="external")vehicle=prompt("اسم السيارة الخارجية")||"";if(source==="showroom"){carId=prompt("اكتب رقم سجل السيارة من قائمة السيارات:\n"+state.cars.map(c=>c.id+" — "+c.model).join("\n"));if(!state.cars.some(c=>String(c.id)===carId))throw Error("السيارة غير موجودة");vehicle=state.cars.find(c=>String(c.id)===carId).model;}const financingAmount=num(prompt("مبلغ التمويل"));if(financingAmount<=0)throw Error("مبلغ التمويل غير صحيح");const mode=prompt("طريقة العمولة rate نسبة / fixed مبلغ","rate");if(!["rate","fixed"].includes(mode))throw Error("طريقة العمولة غير صحيحة");const n=num(prompt(mode==="rate"?"نسبة العمولة %":"مبلغ العمولة"));if(n<=0)throw Error("قيمة العمولة غير صحيحة");const disbursedDate=prompt("تاريخ صرف التمويل YYYY-MM-DD",today());if(!/^\d{4}-\d{2}-\d{2}$/.test(disbursedDate||""))throw Error("تاريخ الصرف غير صحيح");const cycle=prompt("التسوية next الشهر التالي / days بعد عدد أيام","next"),days=cycle==="days"?num(prompt("عدد الأيام","30")):0;if(!["next","days"].includes(cycle)||cycle==="days"&&days<=0)throw Error("دورة التسوية غير صحيحة");const dueDate=prompt("موعد التسوية المتوقع",fcDue(disbursedDate,cycle,days));if(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate||""))throw Error("موعد التسوية غير صحيح");const old=clone(state);state.financeCommissions.unshift({id:makeId(),provider:provider.trim(),customer,source,vehicle,carId,financingAmount,commissionMode:mode,commissionRate:mode==="rate"?n:0,commissionAmount:mode==="rate"?financingAmount*n/100:n,disbursedDate,earnedMonth:disbursedDate.slice(0,7),dueDate,payments:[],status:"active"});if(!await saveState(false)){state=old;throw Error("تعذر الحفظ");}render();}async function fcCollect(id){const x=state.financeCommissions.find(v=>String(v.id)===String(id)),v=num(prompt("المتبقي "+money(fcLeft(x))+" — مبلغ التحصيل"));if(v<=0||v>fcLeft(x)+.0001)throw Error("قيمة التحصيل غير صحيحة");const method=prompt("طريقة التحصيل cash أو bank_transfer","bank_transfer")||"bank_transfer",date=prompt("تاريخ التحصيل YYYY-MM-DD",today());if(!/^\d{4}-\d{2}-\d{2}$/.test(date||""))throw Error("تاريخ التحصيل غير صحيح");const old=clone(state);x.payments.push({date,amount:v,method});let tx;try{tx=await insertFinancialTransaction({transaction_date:date,direction:"inflow",category:"finance_commission_collection",payment_method:["cash","bank_transfer","check","card","other"].includes(method)?method:"bank_transfer",amount:v,car_id:x.carId||null,person_name:x.provider,description:"تحصيل عمولة تمويل — "+x.provider,reference:x.id,source_type:"finance_commission",source_id:x.id,is_legacy:false});if(!await saveState(true))throw Error("تعذر حفظ التحصيل");render();toast("تم تسجيل التحصيل دون تكرار الأرباح","success");}catch(err){state=old;if(tx)try{await reverseFinancialTransaction(tx,"إلغاء تحصيل غير مكتمل");}catch(_){}throw err;}}
   function metrics() {
     const cars = state.cars || [];
     const sold = cars.filter(isSoldCar);
@@ -1164,13 +1165,14 @@
     const profitLossNet = profitFromPeople - lossToPeople;
     const commissionNet = commissionNetForTransactions(financialTransactions);
     const capitalNet = capitalIn-capitalOut+profitLossNet;
-    const netProfit = profit-expenses+profitLossNet;
+    const financeCommissionIncomeTotal=(state.financeCommissions||[]).filter(x=>x.status!=="cancelled").reduce((s,x)=>s+amount(x.commissionAmount),0);
+    const netProfit = profit-expenses+profitLossNet+financeCommissionIncomeTotal;
     const totalResultIncludingBrokerage = netProfit+commissionNet;
     return {
       cars:cars.length, inventory:inventory.length, sold:sold.length,
       sales, salesCollected, soldCost, purchase, profit, grossProfit:profit, netProfit, totalResultIncludingBrokerage,
       carRemainingTotal, receivableDebts, payableDebts, expenses, capitalIn, capitalOut,
-      profitFromPeople, lossToPeople, profitLossNet, commissionNet, capitalNet,
+      profitFromPeople, lossToPeople, profitLossNet, commissionNet, financeCommissionIncomeTotal, capitalNet,
       totalReceivables:carRemainingTotal+receivableDebts
     };
   }
@@ -1364,7 +1366,8 @@
     const grossProfit = sales-soldCost;
     const periodCommissionTransactions=(financialTransactions||[]).filter(tx=>tx.transaction_date>=startDate&&tx.transaction_date<=endDate);
     const commissionNet=commissionNetForTransactions(periodCommissionTransactions);
-    const netResult = grossProfit-operatingExpenses+profitFromPeople-lossToPeople;
+    const financeCommissionIncome=fcIncome(startDate,endDate);
+    const netResult = grossProfit-operatingExpenses+profitFromPeople-lossToPeople+financeCommissionIncome;
     const totalResultIncludingBrokerage = netResult+commissionNet;
     const carReceivables = sold.reduce((sum,car)=>sum+carRemaining(car),0);
     const receivableDebts = rows.debts.filter(debt=>String(debt.nature||"").includes("لنا")).reduce((sum,debt)=>sum+debtRemaining(debt),0);
@@ -1398,7 +1401,7 @@
     const cashDifferenceTotal=reconciliations.reduce((sum,item)=>sum+amount(item.cash_difference),0);
     return {
       label,startDate,endDate,
-      profitBreakdownVersion:3,
+      profitBreakdownVersion:4,
       calculatedAt:new Date().toISOString(),
       counts:{
         cars:rows.cars.length,soldCars:sold.length,inventoryCars:inventory.length,
@@ -1408,7 +1411,7 @@
         cashReconciliations:reconciliations.length,unreconciledCashDays:unreconciledCashDates.length
       },
       sales,soldCost,allPurchaseCost,inventoryCost,
-      grossProfit,operatingExpenses,profitFromPeople,lossToPeople,commissionNet,netResult,totalResultIncludingBrokerage,
+      grossProfit,operatingExpenses,profitFromPeople,lossToPeople,financeCommissionIncome,commissionNet,netResult,totalResultIncludingBrokerage,
       carReceivables,receivableDebts,payableDebts,totalReceivables:carReceivables+receivableDebts,
       carPaidToDate,capitalIn,capitalOut,capitalNet:capitalIn-capitalOut+profitFromPeople-lossToPeople,
       cashIn,cashOut,cashNet:cashIn-cashOut,bankIn,bankOut,bankNet:bankIn-bankOut,
@@ -2806,7 +2809,8 @@
       tx.category==="car_collection" || (tx.category==="reversal"&&["car","car_collection","car_cash","car_sale_payment"].includes(tx.source_type))
     );
     const collectionsInPeriod=collectionTransactions.reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
-     const net = gross-expenseTotal+profitFromPeople-lossToPeople;
+     const financeCommissionIncomeForPeriod=(state.financeCommissions||[]).filter(x=>x.status!=="cancelled"&&inPeriod(x.disbursedDate)).reduce((s,x)=>s+amount(x.commissionAmount),0);
+    const net = gross-expenseTotal+profitFromPeople-lossToPeople+financeCommissionIncomeForPeriod;
      const totalResultIncludingBrokerage=net+commissionNet;
     let comparisonData=null,comparisonLabel="";
     if(reportYear!=="ALL"&&reportMonth!=="ALL"){
@@ -2858,6 +2862,7 @@
       kpi("تكلفة السيارات المباعة",money(cost),"شراء وتجهيز السيارات المباعة","") +
       kpi("مجمل ربح / خسارة السيارات",money(gross),"قبل المصروفات التشغيلية",gross>=0?"gold":"red") +
       kpi("مصروفات الفترة",money(expenseTotal),"مصروفات التشغيل","red") +
+       kpi("عمولات التمويل المستحقة",money(financeCommissionIncomeForPeriod),"بعد صرف التمويل","green") +
        kpi("صافي أرباح المعرض",money(net),"دون عمولات الوساطة",net>=0?"green":"red") +
        kpi("صافي عمولات الوساطة",money(commissionNet),"بند مستقل",commissionNet>=0?"green":"red") +
        kpi("الإجمالي مع الوساطة",money(totalResultIncludingBrokerage),"المعرض + صافي الوساطة",totalResultIncludingBrokerage>=0?"green":"red") +
@@ -2887,6 +2892,7 @@
       '<section class="panel section-gap"><h3>ملخص رأس المال</h3><div class="summary-list"><div class="summary-line"><span>إجمالي الإيداعات</span><strong class="positive">' + money(metrics().capitalIn) + '</strong></div><div class="summary-line"><span>إجمالي المسحوبات</span><strong class="negative">' + money(metrics().capitalOut) + '</strong></div><div class="summary-line"><span>أرباح من أشخاص</span><strong class="positive">' + money(metrics().profitFromPeople) + '</strong></div><div class="summary-line"><span>خسائر لأشخاص</span><strong class="negative">' + money(metrics().lossToPeople) + '</strong></div><div class="summary-line"><span>صافي الحركة بعد الأرباح والخسائر</span><strong class="' + (metrics().capitalNet >= 0 ? 'positive' : 'negative') + '">' + money(metrics().capitalNet) + '</strong></div></div></section>' + renderCapitalProfitLossStatement() + renderPartnerBalances();
     else if (currentView === "partners") host.innerHTML = renderPartners();
     else if (currentView === "cashbook") host.innerHTML = renderCashbook();
+    else if (currentView === "financeCommissions") host.innerHTML = renderFinanceCommissions();
     else if (currentView === "inventory") host.innerHTML = renderInventory();
     else if (currentView === "customers") host.innerHTML = renderCustomers();
     else if (currentView === "reminders") host.innerHTML = renderReminders();
@@ -3715,6 +3721,8 @@
         if(action==="delete-employee-customer"){await deleteEmployeeCustomer(btn.dataset.id);return;}
       }catch(error){toast(error.message||"تعذر إكمال العملية.","error");return;}
     }
+    if(action==="fc-add"){try{await fcAdd();}catch(e){toast(e.message||"تعذر تسجيل العمولة","error");}return;}
+    else if(action==="fc-collect"){try{await fcCollect(btn.dataset.id);}catch(e){toast(e.message||"تعذر تسجيل التحصيل","error");}return;}
     if(action==="add")openEditor(btn.dataset.collection);
     else if(action==="buy-car")openEditor("carPurchase");
     else if(action==="sell-car")openEditor("carSale");
