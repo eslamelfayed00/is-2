@@ -97,6 +97,8 @@
         {key:"date",label:"تاريخ الشراء",type:"date",required:true},
         {key:"chassis",label:"رقم الشاسيه"},
         {key:"purchasePrice",label:"سعر الشراء",type:"number",required:true},
+        {key:"purchaseInitialPayment",label:"الدفعة عند كتابة العقد",type:"number"},
+        {key:"purchasePaymentMethod",label:"طريقة دفع الدفعة",type:"select",options:["نقداً","تحويل بنكي","شيك","بطاقة","أخرى"]},
         {key:"partnerAllocations",label:"الشركاء المساهمون",type:"partners",full:true},
         {key:"partnerPaymentMethod",label:"طريقة إيداع الشراكة",type:"select",options:["نقداً بالخزينة","تحويل بنكي","شيك بنكي","إيداع بنكي مباشر"]},
         {key:"prepCost",label:"عمولة سيارة",type:"number"},
@@ -706,6 +708,9 @@
         reference:item.receiptNo||"",source_type:"expense",source_id:String(item.id),is_legacy:false
       });
     });
+    (sourceState.cars||[]).filter(car=>amount(car.purchaseInitialPayment)>0 && car.id && /^\d{4}-\d{2}-\d{2}$/.test(String(car.date||""))).forEach(car=>{
+      output.push({user_id:session.user.id,transaction_date:car.date,direction:"outflow",category:"car_purchase",payment_method:dbPaymentMethod(car.purchasePaymentMethod||"نقداً"),amount:amount(car.purchaseInitialPayment),car_id:String(car.id),person_name:car.sellerName||"بائع السيارة",description:"الدفعة عند كتابة عقد شراء السيارة "+String(car.model||""),reference:"",source_type:"car_purchase_payment",source_id:String(car.id),is_legacy:false});
+    });
     (sourceState.cars||[]).filter(car=>isSoldCar(car) && amount(car.salePrice)>0 && car.id).forEach(car=>{
       const reversed=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
       const previousAuto=financialTransactions.find(tx=>String(tx.car_id||"")===String(car.id)&&tx.source_type==="car_cash"&&tx.category==="car_collection"&&!reversed.has(String(tx.id)));
@@ -754,7 +759,7 @@
     const desired=desiredAppCashMovements(sourceState);
     const reversed=new Set(financialTransactions.filter(t=>t.reversal_of).map(t=>String(t.reversal_of)));
     const active=financialTransactions.filter(t=>
-      ["expense","capital","car_cash","car_sale_payment"].includes(t.source_type) && t.category!=="reversal" && !reversed.has(String(t.id))
+      ["expense","capital","car_cash","car_sale_payment","car_purchase_payment"].includes(t.source_type) && t.category!=="reversal" && !reversed.has(String(t.id))
     );
     const desiredGroups=new Map();
     desired.forEach(item=>{
@@ -1158,7 +1163,14 @@
     return amount(car.paidAmount);
   }
   function carRemaining(car) { return isSoldCar(car) ? Math.max(0, amount(car.salePrice) - carPaid(car)) : 0; }
-  function debtRemaining(debt) { return Math.max(0, amount(debt.totalAmount) - amount(debt.paidAmount)); }
+  function debtRemaining(debt) {
+    if(debt&&debt.sourceCarId){
+      const reversed=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.id)));
+      const paid=financialTransactions.filter(tx=>String(tx.car_id||"")===String(debt.sourceCarId)&&tx.category==="car_purchase"&&!reversed.has(String(tx.id))).reduce((sum,tx)=>sum+(tx.direction==="outflow"?amount(tx.amount):-amount(tx.amount)),0);
+      return Math.max(0,amount(debt.totalAmount)-Math.max(0,paid));
+    }
+    return Math.max(0, amount(debt.totalAmount) - amount(debt.paidAmount));
+  }
   function isSoldCar(car) {
     const soldStatuses = ["كاش","خالص الثمن","متبقي","تقسيط","مباع"];
     return soldStatuses.includes(String(car && car.status || "").trim()) ||
@@ -2989,7 +3001,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       toast("هذا القيد مرتبط بسيارة أو حركة شريك. عدّله من سجل السيارة أو اتركه كما هو للحفاظ على تطابق الدفاتر.", "error");
       return;
     }
-    const defaults = {id:makeId(),date:today(),saleDate:today(),dueDate:today(),status:collection==="cars"||collection==="carPurchase"?"قيد البيع":(collection==="carSale"?"متبقي":(collection==="debts"?"قيد المتابعة":"")),paidAmount:0,saleInitialPayment:0,installmentCount:0,installments:[],purchasePrice:0,prepCost:0,salePrice:0,amount:0,totalAmount:0,deposited:0,withdrawn:0,profitLossAmount:0,partnerContribution:0};
+    const defaults = {id:makeId(),date:today(),saleDate:today(),dueDate:today(),status:collection==="cars"||collection==="carPurchase"?"قيد البيع":(collection==="carSale"?"متبقي":(collection==="debts"?"قيد المتابعة":"")),paidAmount:0,saleInitialPayment:0,installmentCount:0,installments:[],purchasePrice:0,purchaseInitialPayment:0,purchasePaymentMethod:"نقداً",prepCost:0,salePrice:0,amount:0,totalAmount:0,deposited:0,withdrawn:0,profitLossAmount:0,partnerContribution:0};
     const value = Object.assign({},defaults,item||{});
     if((collection==="carSale"||collection==="cars")&&value.status==="كاش")value.status="خالص الثمن";
     if(collection==="carSale" && !Number(value.installmentDurationMonths))value.installmentDurationMonths=(Number(value.installmentYears)||0)*12+(Number(value.installmentMonths)||0);
@@ -3039,11 +3051,30 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(field.type==="partners")return '<div class="' + cls + ' partner-field-wrap"><div class="partner-field-label">' + esc(field.label) + '</div>' + control + '</div>';
       if(field.type==="installments")return '<div class="' + cls + ' installment-field-wrap" data-show-field="' + esc(field.showWhen.field) + '"' + (field.showWhen.values?' data-show-values="' + esc(JSON.stringify(field.showWhen.values)) + '"':' data-show-value="' + esc(field.showWhen.value) + '"') + '><div class="partner-field-label">' + esc(field.label) + '</div>' + control + '</div>';
       return '<label class="' + cls + '"' + (field.showWhen?' data-show-field="' + esc(field.showWhen.field) + '"' + (field.showWhen.values?' data-show-values="' + esc(JSON.stringify(field.showWhen.values)) + '"':' data-show-value="' + esc(field.showWhen.value) + '"'):"") + '>' + esc(field.label) + control + '</label>';
-    }).join("") + (collection==="cars" ? '<div id="carSaleCalcPreview" class="dashboard-info-strip full section-gap" aria-live="polite"></div>' : "");
+    }).join("") + (collection==="cars" ? '<div id="carSaleCalcPreview" class="dashboard-info-strip full section-gap" aria-live="polite"></div>' : (collection==="carPurchase" ? '<div id="carPurchaseCalcPreview" class="dashboard-info-strip full section-gap" aria-live="polite"></div>' : ""));
     updateConditionalEditorFields();
     if(collection==="cars"||collection==="carSale") updateCarSalePreview();
+    if(collection==="carPurchase") updateCarPurchasePreview();
     translateDOM($("editorDialog"));
     $("editorDialog").showModal();
+  }
+
+  function updateCarPurchasePreview(){
+    const host=$("carPurchaseCalcPreview"),fields=$("editorFields");if(!host||!fields||editingCollection!=="carPurchase")return;
+    const read=name=>fields.querySelector('[name="'+name+'"]');
+    const price=amount(read("purchasePrice")&&read("purchasePrice").value),paid=amount(read("purchaseInitialPayment")&&read("purchaseInitialPayment").value),remaining=Math.max(0,price-paid);
+    host.innerHTML='<span>سعر شراء السيارة: <strong>'+money(price)+'</strong></span><span>الدفعة عند كتابة العقد: <strong class="positive">'+money(paid)+'</strong></span><span>المتبقي على المعرض: <strong class="'+(remaining>0?"negative":"positive")+'">'+money(remaining)+'</strong></span>';
+    translateDOM(host);
+  }
+
+  function syncCarPurchaseDebt(car){
+    state.debts=Array.isArray(state.debts)?state.debts:[];
+    const remaining=Math.max(0,amount(car.purchasePrice)-amount(car.purchaseInitialPayment));
+    const debtId=String(car.purchaseDebtId||("car-purchase-debt-"+car.id));car.purchaseDebtId=debtId;
+    const index=state.debts.findIndex(item=>String(item.id)===debtId);
+    if(remaining<=0){if(index>=0)state.debts.splice(index,1);return;}
+    const debt={id:debtId,sourceCarId:String(car.id),partyName:String(car.sellerName||"بائع السيارة"),nature:"علينا (مستحق على المعرض)",description:"المتبقي من ثمن شراء "+String(car.model||"السيارة"),totalAmount:amount(car.purchasePrice),paidAmount:0,dueDate:"",status:"قيد المتابعة",phone:car.sellerPhone||"",notes:"ذمة مرتبطة بعقد شراء السيارة؛ تنخفض تلقائياً مع تسجيل سداد ثمن الشراء."};
+    if(index>=0)state.debts[index]=Object.assign({},state.debts[index],debt);else state.debts.unshift(debt);
   }
 
   function syncCarPartnerContribution(car,previousCar) {
@@ -3212,6 +3243,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       toast("يجب أن يكون مبلغ المصروف أكبر من صفر.", "error");
       return;
     }
+    if(editorType==="carPurchase" && amount(data.purchaseInitialPayment)>amount(data.purchasePrice)+0.0001){toast("الدفعة عند كتابة العقد لا يمكن أن تتجاوز سعر شراء السيارة.","error");return;}
     if (collection==="cars" && editorType!=="carPurchase" && amount(data.saleInitialPayment) > amount(data.salePrice) + 0.0001) {
       toast("الدفعة الأولى لا يمكن أن تتجاوز إجمالي سعر البيع.", "error");
       return;
@@ -3279,6 +3311,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if (collection==="cars" && editorType!=="carSale") {
         const savedCar = state.cars.find(x=>String(x.id)===String(editingId || data.id));
         try {
+          if (savedCar && editorType==="carPurchase") syncCarPurchaseDebt(savedCar);
           if (savedCar) syncCarPartnerContribution(savedCar, previousCar);
         } catch (error) {
           state = previous;
@@ -3321,6 +3354,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(linkedCar)linkedCar.prepCost=Math.max(0,amount(linkedCar.prepCost)-amount(item.carPrepApplied));
     }
     if (collection==="cars") {
+      state.debts=(state.debts||[]).filter(debt=>String(debt.sourceCarId||"")!==String(item.id));
       const linkedMovements = (state.partnerMovements || []).filter(m =>
         m.type==="contribution" &&
         (String(m.id)===String(item.partnerMovementId || "") || String(m.sourceCarId || "")===String(item.id))
@@ -3661,7 +3695,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       });
     }
   });
-  $("editorFields").addEventListener("input",event=>{if(["salePrice","saleInitialPayment","status"].includes(event.target.name))updateCarSalePreview();});
+  $("editorFields").addEventListener("input",event=>{if(["salePrice","saleInitialPayment","status"].includes(event.target.name))updateCarSalePreview();if(["purchasePrice","purchaseInitialPayment"].includes(event.target.name))updateCarPurchasePreview();});
   $("editorForm").addEventListener("submit",submitEditor);
   $("closeEditorBtn").addEventListener("click",()=>$("editorDialog").close());
   $("cancelEditorBtn").addEventListener("click",()=>$("editorDialog").close());
