@@ -204,6 +204,7 @@
         {key:"payment_method",label:"طريقة الدفع",type:"select",options:["نقداً","تحويل بنكي","شيك","بطاقة","أخرى"],required:true},
         {key:"amount",label:"المبلغ",type:"number",required:true},
         {key:"car_id",label:"السيارة المرتبطة (عند الحاجة)",type:"select",options:[]},
+        {key:"car_external_name",label:"اسم السيارة من خارج المعرض",showWhen:{field:"car_id",value:"__other__"}},
         {key:"person_name",label:"اسم العميل / التاجر / الوسيط"},
         {key:"reference",label:"رقم الإيصال / المرجع"},
         {key:"description",label:"البيان والملاحظات",type:"textarea",full:true}
@@ -2941,7 +2942,7 @@
         : field)
       : collection === "financialTransactions"
         ? schema.fields.map(field=>field.key==="car_id"
-          ? Object.assign({},field,{options:[{value:"",label:"— اختر السيارة —"}].concat(state.cars.map(car=>({value:String(car.id)+"|"+String(car.model||"سيارة"),label:String(car.model||"سيارة")+" · "+String(car.chassis||"")})))})
+          ? Object.assign({},field,{options:[{value:"",label:"— اختر السيارة —"}].concat(state.cars.map(car=>({value:String(car.id)+"|"+String(car.model||"سيارة"),label:String(car.model||"سيارة")+" · "+String(car.chassis||"")}))).concat([{value:"__other__",label:"أخرى — سيارة من خارج المعرض"}])})
           : field)
         : collection === "expenses"
           ? schema.fields.map(field=>field.key==="carId"
@@ -3086,6 +3087,7 @@
       const amountValue=amount(data.amount);
       const carId=String(data.car_id||"").split("|")[0];
       const car=state.cars.find(item=>String(item.id)===carId);
+      const externalCarName=String(data.car_external_name||"").trim();
       if(!definition || amountValue<=0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(data.date||""))){
         toast("راجع نوع الحركة والتاريخ والمبلغ؛ يجب أن يكون المبلغ أكبر من صفر.", "error");
         return;
@@ -3093,6 +3095,12 @@
       if(definition.requiresCar && !car){
         toast("اختر السيارة المرتبطة بهذه الحركة.", "error");
         return;
+      }
+      if(data.car_id==="__other__" && !["وارد عمولة وساطة بيع سيارة","منصرف عمولة وساطة بيع سيارة"].includes(data.category)){
+        toast("اختيار سيارة أخرى متاح لحركات عمولات الوساطة فقط.","error");return;
+      }
+      if(data.car_id==="__other__" && !externalCarName){
+        toast("اكتب اسم السيارة من خارج المعرض.","error");return;
       }
       if(data.category==="تحصيل من عميل" && car && (amount(car.salePrice)<=0 || carPaid(car)+amountValue>amount(car.salePrice)+0.0001)){
         toast("التحصيل يتجاوز المتبقي من سعر بيع السيارة أو أن السيارة لم يُحدد لها سعر بيع.", "error");
@@ -3114,7 +3122,7 @@
           payment_method:dbPaymentMethod(data.payment_method),amount:amountValue,
           car_id:car?String(car.id):null,
           person_name:data.person_name || (car?car.customer||"": ""),
-          description:data.description || data.category,
+          description:[data.description || data.category,externalCarName?"السيارة: "+externalCarName:""].filter(Boolean).join(" — "),
           reference:data.reference || null,
           source_type:definition.source_type,source_id:car?String(car.id):null,is_legacy:false
         });
@@ -3551,7 +3559,7 @@
     }
   });
   $("editorFields").addEventListener("change",event=>{
-    if(event.target.name==="category"||event.target.name==="status")updateConditionalEditorFields();
+    if(event.target.name==="category"||event.target.name==="status"||event.target.name==="car_id")updateConditionalEditorFields();
     if(["installmentCount","installmentDurationMonths","installmentFrequency"].includes(event.target.name)){
       const fields=$("editorFields");const status=(fields.querySelector('[name="status"]')||{}).value||"";const months=Number((fields.querySelector('[name="installmentDurationMonths"]')||{}).value||0);const frequency=(fields.querySelector('[name="installmentFrequency"]')||{}).value||"شهري";const interval=frequency==="ربع سنوي"?3:(frequency==="نصف سنوي"?6:1);const count=["متبقي","تقسيط"].includes(status)?Math.max(0,Math.min(120,Math.ceil(months/interval))):0;
       const host=fields.querySelector(".installment-field-wrap:not([hidden]) .installment-editor");
