@@ -1318,7 +1318,7 @@
       salesCars:(state.cars || []).filter(car=>{
         if(!isSoldCar(car))return false;
         const date=String(car.saleDate||car.date||"").slice(0,10);
-        return /^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&date>=startDate&&date<=endDate;
+        return /^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=startDate&&date<=endDate;
       }),
       expenses:(state.expenses || []).filter(inside),
       debts:(state.debts || []).filter(inside),
@@ -1398,7 +1398,7 @@
     const cashDifferenceTotal=reconciliations.reduce((sum,item)=>sum+amount(item.cash_difference),0);
     return {
       label,startDate,endDate,
-      profitBreakdownVersion:2,
+      profitBreakdownVersion:3,
       calculatedAt:new Date().toISOString(),
       counts:{
         cars:rows.cars.length,soldCars:sold.length,inventoryCars:inventory.length,
