@@ -1492,7 +1492,7 @@
       ["مصروفات التشغيل",snapshot.operatingExpenses,"negative","مجموع المصروفات المسجلة في الفترة."],
       ["أرباح من أشخاص",snapshot.profitFromPeople,"positive","الأرباح الإضافية المسجلة في حركة رأس المال."],
       ["خسائر لأشخاص",snapshot.lossToPeople,"negative","الخسائر الإضافية المسجلة في حركة رأس المال."],
-      ["صافي عمولات الوساطة",snapshot.commissionNet,snapshot.commissionNet>=0?"positive":"negative","العمولات الواردة ناقص العمولات المنصرفة بعد قيود العكس."],
+      ["صافي عمولات الوساطة",snapshot.commissionNet,amount(snapshot.commissionNet)>=0?"positive":"negative","العمولات الواردة ناقص العمولات المنصرفة بعد قيود العكس."],
       ["تحصيلات العملاء المؤرخة في الفترة",snapshot.carCollectionsInPeriod,"positive","مجموع قيود التحصيل الفعلية المؤرخة داخل الفترة، بعد تسويات العكس."],
       ["مدفوعات شراء السيارات في الفترة",snapshot.carPurchasePaymentsInPeriod,"negative","المدفوعات المسجلة في دفتر الحركة لشراء السيارات."],
       ["مدفوعات تجهيز السيارات في الفترة",snapshot.carPrepPaymentsInPeriod,"negative","المدفوعات المسجلة في دفتر الحركة لتجهيز السيارات."],
