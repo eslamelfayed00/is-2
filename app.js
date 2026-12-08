@@ -3003,6 +3003,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     }
     const defaults = {id:makeId(),date:today(),saleDate:today(),dueDate:today(),status:collection==="cars"||collection==="carPurchase"?"قيد البيع":(collection==="carSale"?"متبقي":(collection==="debts"?"قيد المتابعة":"")),paidAmount:0,saleInitialPayment:0,installmentCount:0,installments:[],purchasePrice:0,purchaseInitialPayment:0,purchasePaymentMethod:"نقداً",prepCost:0,salePrice:0,amount:0,totalAmount:0,deposited:0,withdrawn:0,profitLossAmount:0,partnerContribution:0};
     const value = Object.assign({},defaults,item||{});
+    if(collection==="carPurchase"&&item&&!Object.prototype.hasOwnProperty.call(item,"purchaseInitialPayment"))value.purchaseInitialPayment=amount(item.purchasePrice);
     if((collection==="carSale"||collection==="cars")&&value.status==="كاش")value.status="خالص الثمن";
     if(collection==="carSale" && !Number(value.installmentDurationMonths))value.installmentDurationMonths=(Number(value.installmentYears)||0)*12+(Number(value.installmentMonths)||0);
     if((collection==="cars"||collection==="carPurchase") && item && !value.saleDate) value.saleDate=value.date||today();
