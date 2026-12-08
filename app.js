@@ -957,6 +957,25 @@
       (rows.length?'<div class="summary-list">'+rows.map(row=>'<div class="summary-line"><span><strong>'+esc(row.partner)+'</strong><br>أرباح: '+money(row.profit)+' · خسائر: '+money(row.loss)+'</span><strong class="'+(row.profit>=row.loss?'positive':'negative')+'">'+money(row.profit-row.loss)+'</strong></div>').join("")+'</div>':empty("لا توجد أرباح أو خسائر مسجلة بأسماء المودعين حتى الآن."))+'</section>';
   }
 
+  function purchasePayablesSummary() {
+    const cars=Array.isArray(state.cars)?state.cars:[];
+    const rows=(Array.isArray(state.debts)?state.debts:[])
+      .filter(debt=>debt&&debt.sourceCarId&&String(debt.nature||"").includes("علينا"))
+      .map(debt=>{
+        const car=cars.find(item=>String(item.id||"")===String(debt.sourceCarId));
+        return {
+          id:debt.id,
+          carName:car?(car.model||car.name||"سيارة مرتبطة"):"سيارة غير موجودة بالمخزون",
+          partyName:String(debt.partyName||"غير محدد"),
+          description:String(debt.description||"التزام شراء سيارة"),
+          remaining:debtRemaining(debt)
+        };
+      })
+      .filter(row=>row.remaining>0.005)
+      .sort((a,b)=>b.remaining-a.remaining);
+    return {rows,total:rows.reduce((sum,row)=>sum+row.remaining,0)};
+  }
+
   function purchasingFundsSummary() {
     const transactions=Array.isArray(financialTransactions)?financialTransactions:[];
     const cash=currentCashBalance();
@@ -1069,11 +1088,14 @@
     // currentCashBalance already includes opening capital until a physical
     // cash reconciliation supersedes it. Ledger movements already include
     // purchases, collections, and expenses, so do not adjust them twice.
+    const purchasePayables=purchasePayablesSummary();
+    // Unpaid showroom vehicle-purchase obligations reduce free purchasing liquidity,
+    // but never alter the cash/bank ledger balance until an actual payment is recorded.
     const availableForPurchase=cash.balance+bankTransfers+capitalIncreaseLiquidity-
-      partnerFundsStillLiquid;
+      partnerFundsStillLiquid-purchasePayables.total;
     return {cash:cash.balance,bankTransfers,checks,capitalIncreaseLiquidity,partnerAvailable,
       recordedLiquidity:cash.balance+bankTransfers+capitalIncreaseLiquidity,
-      availableForPurchase,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
+      availableForPurchase,purchasePayables,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
       partnerCommitted,partnerPaidFromLedger,partnerFundsStillLiquid,
       openingCarPurchasesNotInLedger:cash.openingCarPurchasesNotInLedger,
       hasCashReconciliation:cash.hasReconciliation,cashReconciliationDate:cash.latestDate};
@@ -2283,6 +2305,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function renderOverview() {
     const m = metrics();
+    const purchasePayables=purchasePayablesSummary();
     const cash=currentCashBalance();
     const showroom=showroomCapitalSummary();
     const funds=purchasingFundsSummary();
@@ -2310,6 +2333,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="summary-line"><span>مبالغ متبقية على العملاء في السيارات</span><strong class="negative">' + money(m.carRemainingTotal) + '</strong></div>' +
       '<div class="summary-line"><span>ذمم مستحقة للمعرض</span><strong class="negative">' + money(m.receivableDebts) + '</strong></div>' +
       '<div class="summary-line"><span>ذمم مستحقة على المعرض</span><strong>' + money(m.payableDebts) + '</strong></div>' +
+      '<div class="summary-line"><span><strong>التزامات شراء السيارات غير المسددة</strong><small class="sub-line">مستحقات شراء سيارات مرتبطة بسجلات السيارات فقط</small></span><strong class="negative">' + money(purchasePayables.total) + '</strong></div>' +
+      (purchasePayables.rows.length ? purchasePayables.rows.map(row=>'<div class="summary-line"><span>' + esc(row.carName) + '<small class="sub-line">' + esc(row.partyName) + ' · ' + esc(row.description) + '</small></span><strong class="negative">' + money(row.remaining) + '</strong></div>').join("") : '<div class="summary-line"><span class="muted">لا توجد التزامات شراء سيارات غير مسددة.</span><strong>' + money(0) + '</strong></div>') +
       '<div class="summary-line"><span>إجمالي الإيداعات في رأس المال</span><strong class="positive">' + money(m.capitalIn) + '</strong></div>' +
       '<div class="summary-line"><span>إجمالي المسحوبات من رأس المال</span><strong class="negative">' + money(m.capitalOut) + '</strong></div>' +
       '<div class="summary-line"><span>صافي حركة رأس المال مع الربح والخسارة</span><strong class="' + (m.capitalNet>=0?"positive":"negative") + '">' + money(m.capitalNet) + '</strong></div>' +
@@ -2323,7 +2348,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="summary-line"><span>أرصدة الشركاء المتاحة حسابيًا بعد استبعاد تمويل السيارات غير المباعة</span><strong>' + money(funds.partnerAvailable) + '</strong></div>' +
       '<div class="summary-line"><span>رأس مال المعرض المتبقي (دفترّي، ويشمل زيادات رأس المال غير المرتبطة بسيارات)</span><strong class="' + (showroom.balance>=0?"positive":"negative") + '">' + money(showroom.balance) + '</strong></div>' +
       '<div class="summary-line"><span>طلبات الموظفين المعلقة</span><strong>' + waitingRequests + '</strong></div>' +
-      '</div><p class="panel-note section-gap">رصيد الخزينة يبدأ من رأس المال الافتتاحي، بعد خصم دفعات شراء السيارات القديمة التي لا توجد لها حركة شراء مقابلة في دفتر الحركة، ثم تضاف أو تخصم الحركات النقدية المسجلة. بعد تسجيل أول تقفيل نقدي يصبح الرصيد الفعلي في التقفيل هو نقطة البداية. السيولة المتاحة تضيف صافي البنك والزيادات غير المسجلة فقط، وتستبعد أموال الشركاء المحجوزة لسيارات غير مباعة. المبالغ غير المحصلة والشيكات غير المحصلة لا تُعامل كسيولة جاهزة للشراء.</p></section>';
+      '</div><p class="panel-note section-gap">رصيد الخزينة يبدأ من رأس المال الافتتاحي، بعد خصم دفعات شراء السيارات القديمة التي لا توجد لها حركة شراء مقابلة في دفتر الحركة، ثم تضاف أو تخصم الحركات النقدية المسجلة. بعد تسجيل أول تقفيل نقدي يصبح الرصيد الفعلي في التقفيل هو نقطة البداية. السيولة المتاحة تضيف صافي البنك والزيادات غير المسجلة فقط، وتستبعد أموال الشركاء المحجوزة لسيارات غير مباعة وتطرح التزامات شراء السيارات غير المسددة. هذه الالتزامات لا تخصم من رصيد الخزينة إلا عند تسجيل السداد الفعلي. المبالغ غير المحصلة والشيكات غير المحصلة لا تُعامل كسيولة جاهزة للشراء.</p></section>';
     return heading("لوحة المتابعة المالية","نظرة واضحة على نشاط المعرض، مع شرح تفصيلي لكل نتيجة.",'<button class="btn btn-outline btn-small" data-action="print">طباعة الملخص</button>') +
       '<div class="kpi-grid">' +
       kpi("إيرادات المبيعات",money(m.sales),m.sold + " سيارة بحالة بيع مسجلة","blue") +
@@ -2333,6 +2358,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
        kpi("الإجمالي مع الوساطة",money(m.totalResultIncludingBrokerage),"المعرض + صافي الوساطة",m.totalResultIncludingBrokerage>=0?"green":"red") +
       kpi("مصروفات التشغيل",money(m.expenses),"مجموع بنود المصروفات","red") +
       kpi("المبالغ المتبقية",money(m.totalReceivables),"سيارات وذمم مستحقة للمعرض","gold") +
+      kpi("التزامات شراء السيارات غير المسددة",money(purchasePayables.total),purchasePayables.rows.length + " التزام مرتبط بسيارات","gold") +
       kpi("السيولة المتاحة لشراء السيارات",money(funds.availableForPurchase),"الخزينة + البنك + رأس المال غير المستثمر في السيارات والزيادات غير المرتبطة بسيارات",(funds.availableForPurchase)>=0?"green":"red") +
       '</div>' +
       '<div class="dashboard-info-strip"><span>عدد السيارات: <b>' + m.cars + '</b></span><span>سيارات قيد البيع: <b>' + m.inventory + '</b></span><span>السيارات المباعة: <b>' + m.sold + '</b></span><span>تكلفة إجمالي السيارات المسجلة: <b>' + money(m.purchase) + '</b></span></div>' +
