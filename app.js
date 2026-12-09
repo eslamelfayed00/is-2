@@ -2581,17 +2581,13 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function renderEmployeeAdvances() {
     const rows=(employeeAdvances||[]);
-    const outstanding=rows.reduce((sum,row)=>sum+amount(row.remaining_amount),0);
-    const openCount=rows.filter(row=>row.status==="open"&&amount(row.remaining_amount)>0).length;
+    const outstanding=rows.reduce((sum,row)=>sum+amount(row.amount),0);
+    const openCount=rows.length;
     const cards=rows.map(row=>{
-      const repayments=(row.repayments||[]).map(payment=>'<div class="summary-line"><span>'+dateText(payment.repayment_date)+' · '+esc(payment.notes||"سداد سلفة")+'</span><strong class="positive">− '+money(payment.amount)+'</strong></div>').join("");
-      const repaymentForm=row.status==="paid"||amount(row.remaining_amount)<=0
-        ? badge("تم سداد السلفة بالكامل","ok")
-        : '<form class="form-grid employee-advance-repayment-form" id="employeeAdvanceRepaymentForm-'+esc(row.id)+'" data-advance-id="'+esc(row.id)+'"><label>مبلغ السداد (ج.م)<input name="amount" type="number" min="0.01" max="'+esc(row.remaining_amount)+'" step="0.01" required></label><label>تاريخ السداد<input name="date" type="date" value="'+today()+'" required></label><label class="full">ملاحظات السداد<input name="notes" maxlength="500" placeholder="اختياري"></label><div class="full"><button class="btn btn-outline btn-small" type="submit">تسجيل دفعة سداد</button></div></form>';
-      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(row.employee_name)+'</div><div class="data-card-sub">'+dateText(row.advance_date)+' · '+esc(row.reason||"سلفة موظف")+'</div></div>'+badge(amount(row.remaining_amount)>0?"سلفة قائمة":"تم السداد",amount(row.remaining_amount)>0?"warn":"ok")+'</div><div class="data-card-grid"><div class="data-cell"><span>قيمة السلفة</span><strong>'+money(row.amount)+'</strong></div><div class="data-cell"><span>إجمالي المسدد</span><strong class="positive">'+money(row.total_repaid)+'</strong></div><div class="data-cell"><span>المتبقي</span><strong class="negative">'+money(row.remaining_amount)+'</strong></div></div>'+repaymentForm+(repayments?'<div class="summary-list section-gap"><strong>سجل دفعات السداد</strong>'+repayments+'</div>':"")+'</article>';
+      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(row.employee_name)+'</div><div class="data-card-sub">'+dateText(row.advance_date)+' · '+esc(row.reason||"سلفة موظف")+'</div></div>'+badge("سلفة مسجلة","warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>قيمة السلفة</span><strong>'+money(row.amount)+'</strong></div></div></article>';
     }).join("");
     return '<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button></div>'+
-      heading("سلف الموظفين","سجل مستقل يديره عبده فقط. تُخصم قيمة السلفة من العهدة عند تسجيلها، ويُضاف المبلغ المسدد مرة أخرى إلى العهدة عند التحصيل، دون تسجيلها كمصروف في حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
+      heading("سلف الموظفين","سجل مستقل يديره عبده فقط. تُخصم قيمة السلفة من العهدة عند تسجيلها، دون تسجيلها كمصروف في حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<div class="kpi-grid">'+kpi("إجمالي السلف القائمة",money(outstanding),"المتبقي على جميع الموظفين",outstanding>0?"red":"green")+kpi("عدد السلف المفتوحة",openCount,"سلف لم تُسدد بالكامل","")+kpi("إجمالي السجلات",rows.length,"سجل سلف مستقل","")+'</div>'+
       '<section class="panel section-gap"><h3>تسجيل سلفة لموظف</h3><form id="employeeAdvanceForm" class="form-grid"><label>اسم الموظف<input name="employee_name" maxlength="120" required placeholder="اسم الموظف"></label><label>مبلغ السلفة (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ السلفة<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان / السبب<input name="reason" maxlength="500" placeholder="اختياري"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ السلفة</button></div></form></section>'+
       '<section class="panel section-gap"><h3>سجل سلف الموظفين ('+rows.length+')</h3>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>';
@@ -4047,8 +4043,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("mainContent").addEventListener("submit",async(event)=>{
     if(role!=="expense_reviewer")return;
     const form=event.target;
-    const isAdvanceRepayment=form.classList.contains("employee-advance-repayment-form");
-    if(form.id!=="expenseCustodyForm"&&form.id!=="anActualExpenseForm"&&form.id!=="employeeAdvanceForm"&&!isAdvanceRepayment)return;
+    if(form.id!=="expenseCustodyForm"&&form.id!=="anActualExpenseForm"&&form.id!=="employeeAdvanceForm")return;
     event.preventDefault();
     const button=form.querySelector("button[type=submit]");if(button)button.disabled=true;
     try{
@@ -4060,11 +4055,6 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const q=await db.rpc("expense_reviewer_add_employee_advance",{p_employee_name:form.elements.employee_name.value.trim(),p_amount:num(form.elements.amount.value),p_date:form.elements.date.value||today(),p_reason:form.elements.reason.value.trim()});
         if(q.error)throw q.error;
         toast("تم تسجيل السلفة في السجل المستقل بنجاح.","success");
-        await loadEmployeeAdvances();render();return;
-      }else if(isAdvanceRepayment){
-        const q=await db.rpc("expense_reviewer_add_employee_advance_repayment",{p_advance_id:form.dataset.advanceId,p_amount:num(form.elements.amount.value),p_date:form.elements.date.value||today(),p_notes:form.elements.notes.value.trim()});
-        if(q.error)throw q.error;
-        toast("تم تسجيل دفعة سداد السلفة.","success");
         await loadEmployeeAdvances();render();return;
       }else{
         const category=form.elements.category.value;
