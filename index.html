@@ -154,8 +154,16 @@
       <h1>تسجيل مصروف مستلزمات</h1>
       <p class="muted">هذا الحساب مخصص لإرسال طلبات المصروفات العادية فقط. لا يتيح مشاهدة بيانات أو حسابات المعرض.</p>
       <form id="expenseRequestForm" class="form-stack">
+        <label>نوع المصروف
+          <select id="requestExpenseType" required>
+            <option value="supplies">مستلزمات</option><option value="operating">مصروفات تشغيل</option><option value="maintenance">صيانة سيارة</option><option value="other">أخرى</option>
+          </select>
+        </label>
+        <label>السيارة (اختياري، وإجباري للصيانة)
+          <select id="requestCar"><option value="">جارٍ تحميل السيارات المتاحة...</option></select>
+        </label>
         <label>بيان المصروف
-          <input id="requestDescription" type="text" minlength="3" maxlength="500" required placeholder="مثال: أدوات تنظيف أو مستلزمات مكتبية">
+          <input id="requestDescription" type="text" minlength="3" maxlength="500" required placeholder="اكتب تفاصيل المصروف">
         </label>
         <div class="form-grid two">
           <label>المبلغ بالجنيه
@@ -165,7 +173,7 @@
             <input id="requestDate" type="date" required>
           </label>
         </div>
-        <button class="btn btn-primary btn-wide" type="submit">إرسال الطلب للإدارة</button>
+        <button class="btn btn-primary btn-wide" type="submit">إرسال إلى AN للمراجعة</button>
         <p id="requestFeedback" class="form-feedback" role="status"></p>
       </form>
       <section class="section-gap"><h2>طلب إجازة</h2><p class="muted">أرسل طلبك إلى مدير الموارد البشرية لمراجعته.</p><form id="leaveRequestForm" class="form-stack"><label>نوع الإجازة<select name="leave_type" required><option value="annual">سنوية</option><option value="sick">مرضية</option><option value="emergency">عارضة</option><option value="unpaid">بدون أجر</option><option value="other">أخرى</option></select></label><div class="form-grid two"><label>من تاريخ<input type="date" name="start_date" required></label><label>إلى تاريخ<input type="date" name="end_date" required></label></div><label>السبب / التفاصيل<textarea name="reason" maxlength="1000" rows="3"></textarea></label><button class="btn btn-primary btn-wide" type="submit">إرسال طلب الإجازة</button><p id="leaveRequestFeedback" class="form-feedback" role="status"></p></form></section>
