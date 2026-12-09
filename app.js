@@ -2561,6 +2561,19 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const rows=(employeeAdvances||[]);
     const outstanding=rows.reduce((sum,row)=>sum+amount(row.remaining_amount),0);
     const openCount=rows.filter(row=>row.status==="open"&&amount(row.remaining_amount)>0).length;
+    const employeeTotalsMap=new Map();
+    rows.forEach(row=>{
+      const employeeName=String(row.employee_name||"غير محدد").trim()||"غير محدد";
+      const key=employeeName.toLocaleLowerCase("ar");
+      const current=employeeTotalsMap.get(key)||{employee_name:employeeName,advance_total:0,repaid_total:0,remaining_total:0,advance_count:0};
+      current.advance_total+=amount(row.amount);
+      current.repaid_total+=amount(row.total_repaid);
+      current.remaining_total+=amount(row.remaining_amount);
+      current.advance_count+=1;
+      employeeTotalsMap.set(key,current);
+    });
+    const employeeTotals=Array.from(employeeTotalsMap.values()).sort((a,b)=>a.employee_name.localeCompare(b.employee_name,"ar"));
+    const employeeTotalCards=employeeTotals.map(person=>'<article class="data-card"><div class="data-card-head"><div class="data-card-title">'+esc(person.employee_name)+'</div>'+badge(person.remaining_total>0?"عليه سلفة":"مسدد بالكامل",person.remaining_total>0?"warn":"ok")+'</div><div class="data-card-grid"><div class="data-cell"><span>إجمالي السلف</span><strong>'+money(person.advance_total)+'</strong></div><div class="data-cell"><span>إجمالي المسدد</span><strong class="positive">'+money(person.repaid_total)+'</strong></div><div class="data-cell"><span>إجمالي المتبقي</span><strong class="negative">'+money(person.remaining_total)+'</strong></div><div class="data-cell"><span>عدد السلف</span><strong>'+person.advance_count+'</strong></div></div></article>').join("");
     const cards=rows.map(row=>{
       const repayments=(row.repayments||[]).map(payment=>'<div class="summary-line"><span>'+dateText(payment.repayment_date)+' · '+esc(payment.notes||"سداد سلفة")+'</span><strong class="positive">− '+money(payment.amount)+'</strong></div>').join("");
       const repaymentForm=row.status==="paid"||amount(row.remaining_amount)<=0
@@ -2571,6 +2584,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     return '<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button></div>'+
       heading("سلف الموظفين","سجل مستقل يديره حساب AN فقط. لا تُضاف السلف أو دفعات سدادها إلى مصروفات المعرض أو الخزينة أو التقارير المالية.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<div class="kpi-grid">'+kpi("إجمالي السلف القائمة",money(outstanding),"المتبقي على جميع الموظفين",outstanding>0?"red":"green")+kpi("عدد السلف المفتوحة",openCount,"سلف لم تُسدد بالكامل","")+kpi("إجمالي السجلات",rows.length,"سجل سلف مستقل","")+'</div>'+
+      '<section class="panel section-gap"><h3>إجمالي السلف لكل موظف</h3>'+(employeeTotalCards?'<div class="data-list">'+employeeTotalCards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>'+
       '<section class="panel section-gap"><h3>تسجيل سلفة لموظف</h3><form id="employeeAdvanceForm" class="form-grid"><label>اسم الموظف<input name="employee_name" maxlength="120" required placeholder="اسم الموظف"></label><label>مبلغ السلفة (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ السلفة<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان / السبب<input name="reason" maxlength="500" placeholder="اختياري"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ السلفة</button></div></form></section>'+
       '<section class="panel section-gap"><h3>سجل سلف الموظفين ('+rows.length+')</h3>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>';
   }
