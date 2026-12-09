@@ -2586,16 +2586,26 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function renderEmployeeAdvances() {
     const rows=(employeeAdvances||[]);
-    const outstanding=rows.reduce((sum,row)=>sum+amount(row.amount),0);
-    const openCount=rows.length;
+    const totalAmount=rows.reduce((sum,row)=>sum+amount(row.amount),0);
+    const employeeTotals=new Map();
+    rows.forEach(row=>{
+      const name=String(row.employee_name||"غير محدد").trim()||"غير محدد";
+      const current=employeeTotals.get(name)||{name,total:0,count:0};
+      current.total+=amount(row.amount);current.count+=1;employeeTotals.set(name,current);
+    });
+    const employeeCards=Array.from(employeeTotals.values()).sort((a,b)=>b.total-a.total).map(item=>
+      '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(item.name)+'</div><div class="data-card-sub">'+item.count+' حركة سلفة مسجلة</div></div><strong>'+money(item.total)+'</strong></div></article>'
+    ).join("");
     const cards=rows.map(row=>{
-      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(row.employee_name)+'</div><div class="data-card-sub">'+dateText(row.advance_date)+' · '+esc(row.reason||"سلفة موظف")+'</div></div>'+badge("سلفة مسجلة","warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>قيمة السلفة</span><strong>'+money(row.amount)+'</strong></div></div></article>';
+      const details=[row.reason?'<div class="data-cell"><span>السبب / البيان</span><strong>'+esc(row.reason)+'</strong></div>':'','<div class="data-cell"><span>تاريخ التسجيل</span><strong>'+dateText(row.advance_date)+'</strong></div>'].filter(Boolean).join("");
+      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(row.employee_name)+'</div><div class="data-card-sub">'+dateText(row.advance_date)+'</div></div>'+badge("سلفة مسجلة","warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>قيمة السلفة</span><strong>'+money(row.amount)+'</strong></div></div><details class="section-gap"><summary class="btn btn-outline btn-small" style="display:inline-flex;cursor:pointer">عرض تفاصيل الحركة</summary><div class="data-card-grid section-gap">'+details+'</div></details></article>';
     }).join("");
     return '<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button></div>'+
       heading("سلف الموظفين","سجل مستقل يديره عبده فقط. تُخصم قيمة السلفة من العهدة عند تسجيلها، دون تسجيلها كمصروف في حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
-      '<div class="kpi-grid">'+kpi("إجمالي السلف القائمة",money(outstanding),"المتبقي على جميع الموظفين",outstanding>0?"red":"green")+kpi("عدد السلف المفتوحة",openCount,"سلف لم تُسدد بالكامل","")+kpi("إجمالي السجلات",rows.length,"سجل سلف مستقل","")+'</div>'+
-      '<section class="panel section-gap"><h3>تسجيل سلفة لموظف</h3><form id="employeeAdvanceForm" class="form-grid"><label>اسم الموظف<input name="employee_name" maxlength="120" required placeholder="اسم الموظف"></label><label>مبلغ السلفة (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ السلفة<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان / السبب<input name="reason" maxlength="500" placeholder="اختياري"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ السلفة</button></div></form></section>'+
-      '<section class="panel section-gap"><h3>سجل سلف الموظفين ('+rows.length+')</h3>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>';
+      '<div class="kpi-grid">'+kpi("إجمالي المبالغ المصروفة كسلف",money(totalAmount),"إجمالي كل حركات السلف المسجلة",totalAmount>0?"red":"green")+kpi("عدد حركات السلف",rows.length,"كل سلفة مسجلة تُحسب كحركة","")+kpi("عدد الموظفين",employeeTotals.size,"موظفون لديهم سلف مسجلة","")+'</div>'+
+      '<section class="panel section-gap"><h3>إجمالي السلف لكل موظف</h3>'+(employeeCards?'<div class="data-list">'+employeeCards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>'+
+      '<section class="panel section-gap"><h3>تسجيل سلفة لموظف</h3><form id="employeeAdvanceForm" class="form-grid"><label>اسم الموظف<input name="employee_name" maxlength="120" required placeholder="اسم الموظف"></label><label>مبلغ السلفة (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ السلفة<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان / السبب<input name="reason" maxlength="500" placeholder="اكتب سبب السلفة أو البيان"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ السلفة</button></div></form></section>'+
+      '<section class="panel section-gap"><h3>سجل حركات السلف ('+rows.length+')</h3>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>';
   }
 
 
