@@ -2676,7 +2676,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       heading("التقفيل الشهري للعهدة والمصروفات","عبده يجهز التقفيل، وصاحب المعرض يراجعه ويعتمده نهائيًا. هذا القسم مستقل عن تقفيل حسابات المعرض.")+
       '<section class="panel section-gap"><div class="form-grid"><label>الشهر المطلوب<input id="custodyCloseMonth" type="month" value="'+esc(expenseCustodyCloseMonth)+'" max="'+esc(previousCairoMonthKey(cairoMonthKey()))+'"></label><div class="full"><button class="btn btn-primary btn-small" data-action="load-custody-month-close" type="button">عرض الشهر</button></div></div><div class="summary-line section-gap"><span>حالة التقفيل</span><strong>'+esc(statusText)+'</strong></div></section>'+
       '<section class="panel section-gap"><h3>ملخص الشهر</h3><div class="kpi-grid">'+
-      kpi("رصيد بداية الشهر",money(data.opening_balance),"الرصيد المرحّل من الحركات السابقة","")+
+      kpi("رصيد بداية الشهر",money(data.opening_balance),"من رصيد الشهر السابق المعتمد أو صافي الحركات السابقة","")+
       kpi("إجمالي تمويل العهدة",money(data.funding_total),"المبالغ المسلّمة لعبده","")+
       kpi("إجمالي المصروفات",money(data.expenses_total),"المصروفات التشغيلية الفعلية","")+
       kpi("إجمالي السلف",money(data.advances_total),"منفصلة عن المصروفات التشغيلية","")+
@@ -3405,7 +3405,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if (currentView === "receivables") host.innerHTML = renderReceivables();
     else if (currentView === "requests") host.innerHTML = renderRequests();
     else if (currentView === "settings") host.innerHTML = renderSettings();
-    $("pageTitle").textContent = role==="expense_reviewer" ? (expenseReviewerTab==="advances"?"سلف الموظفين":"المصروفات والعهدة") : (titles[currentView] || "الرئيسية");
+    $("pageTitle").textContent = role==="expense_reviewer" ? (expenseReviewerTab==="advances"?"سلف الموظفين":(expenseReviewerTab==="monthlyClosing"?"التقفيل الشهري للعهدة":"المصروفات والعهدة")) : (titles[currentView] || "الرئيسية");
     if(currentView==="management") renderAiConversation();
     translateDOM(document);
     document.querySelectorAll(".language-select").forEach(select=>{select.value=uiLanguage;});
