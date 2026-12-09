@@ -70,9 +70,9 @@ begin
   order by ar.updated_at desc limit 1 for update;
   if v_payload is null then raise exception 'system data record not found' using errcode='P0002'; end if;
 
-  select e into v_expense
-  from jsonb_array_elements(coalesce(v_payload->'expenses','[]'::jsonb)) e
-  where e->>'id'=p_expense_id and nullif(e->>'requestId','') is not null
+  select e.value into v_expense
+  from jsonb_array_elements(coalesce(v_payload->'expenses','[]'::jsonb)) as e(value)
+  where e.value->>'id'=p_expense_id and nullif(e.value->>'requestId','') is not null
   limit 1;
   if v_expense is null then raise exception 'approved AW expense not found' using errcode='P0002'; end if;
 
@@ -105,9 +105,9 @@ begin
 
   if v_old_prep>0 then
     if v_old_car is null then raise exception 'لا يمكن تسوية تكلفة الصيانة القديمة لعدم وجود سيارة مرتبطة' using errcode='22023'; end if;
-    select coalesce(nullif(c->>'prepCost','')::numeric,0) into v_car_prep
-    from jsonb_array_elements(coalesce(v_payload->'cars','[]'::jsonb)) c
-    where c->>'id'=v_old_car limit 1;
+    select coalesce(nullif(c.value->>'prepCost','')::numeric,0) into v_car_prep
+    from jsonb_array_elements(coalesce(v_payload->'cars','[]'::jsonb)) as c(value)
+    where c.value->>'id'=v_old_car limit 1;
     if not found then raise exception 'السيارة المرتبطة بالمصروف القديم غير موجودة' using errcode='22023'; end if;
     if coalesce(v_car_prep,0)<v_old_prep then
       raise exception 'تكلفة تجهيز السيارة الحالية أقل من قيمة الصيانة المسجلة؛ لم يتم تعديل المصروف' using errcode='22023';
@@ -123,9 +123,9 @@ begin
   end if;
 
   if v_new_prep>0 then
-    select coalesce(nullif(c->>'prepCost','')::numeric,0) into v_car_prep
-    from jsonb_array_elements(coalesce(v_payload->'cars','[]'::jsonb)) c
-    where c->>'id'=v_new_car limit 1;
+    select coalesce(nullif(c.value->>'prepCost','')::numeric,0) into v_car_prep
+    from jsonb_array_elements(coalesce(v_payload->'cars','[]'::jsonb)) as c(value)
+    where c.value->>'id'=v_new_car limit 1;
     if not found then raise exception 'السيارة الجديدة المرتبطة بالصيانة غير موجودة' using errcode='22023'; end if;
     v_payload := jsonb_set(v_payload,'{cars}',(
       select coalesce(jsonb_agg(
@@ -240,8 +240,8 @@ begin
     case when v_expense->>'category'='صيانة' then v_amount else 0 end);
   if v_prep>0 then
     if v_car is null then raise exception 'لا يمكن تسوية تكلفة الصيانة لعدم وجود سيارة مرتبطة' using errcode='22023'; end if;
-    select coalesce(nullif(c->>'prepCost','')::numeric,0) into v_car_prep
-    from jsonb_array_elements(coalesce(v_payload->'cars','[]'::jsonb)) c where c->>'id'=v_car limit 1;
+    select coalesce(nullif(c.value->>'prepCost','')::numeric,0) into v_car_prep
+    from jsonb_array_elements(coalesce(v_payload->'cars','[]'::jsonb)) as c(value) where c.value->>'id'=v_car limit 1;
     if not found then raise exception 'السيارة المرتبطة بالمصروف غير موجودة' using errcode='22023'; end if;
     if coalesce(v_car_prep,0)<v_prep then raise exception 'تكلفة تجهيز السيارة الحالية لا تسمح بعكس هذا المصروف' using errcode='22023'; end if;
     v_payload := jsonb_set(v_payload,'{cars}',(
