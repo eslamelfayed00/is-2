@@ -556,6 +556,16 @@
         render();
         await initAdminNotifications();
         initCoreRealtime();
+      } else if (role === "expense_reviewer" && String(session.user.email||"").toLowerCase() === "an01028111@gmail.com") {
+        configureNavigationForRole("expense_reviewer");
+        await loadRequests();
+        $("bootScreen").hidden = true;
+        $("employeeShell").hidden = true;
+        $("appShell").hidden = false;
+        $("roleBadge").textContent = "مراجع المصروفات";
+        $("userLine").textContent = session.user.email || "";
+        currentView = "requests";
+        render();
       } else if (role === "employee_manager") {
         configureNavigationForRole("employee_manager");
         await loadRequests();
@@ -1143,13 +1153,11 @@
   }
 
   function configureNavigationForRole(activeRole) {
-    const managerViews = ["staff","requests"];
-    if (activeRole === "employee_manager") managerViews.push("hr");
-    if (activeRole === "employee_manager" && session && String(session.user.email||"").toLowerCase() === "an01028111@gmail.com") managerViews.push("attendance","employeeCustomers");
+    const allowedViews = activeRole === "admin" ? null :
+      (activeRole === "employee_manager" ? ["staff","requests","hr","attendance","employeeCustomers"] :
+      (activeRole === "expense_reviewer" ? ["requests"] : []));
     document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
-      const designatedOnly = ["attendance","employeeCustomers"].includes(button.dataset.view);
-      const isDesignated = activeRole === "employee_manager" && session && String(session.user.email||"").toLowerCase() === "an01028111@gmail.com";
-      button.hidden = button.dataset.view==="hr" ? activeRole!=="employee_manager" : (designatedOnly ? !isDesignated : (activeRole === "employee_manager" && !managerViews.includes(button.dataset.view)));
+      button.hidden = Array.isArray(allowedViews) && !allowedViews.includes(button.dataset.view);
     });
     document.querySelectorAll(".nav-group").forEach(group => {
       group.hidden = !group.querySelector(".nav-btn[data-view]:not([hidden])");
@@ -3505,7 +3513,6 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const result=await db.rpc("employee_manager_record_expense_request",{target_request_id:id});
       if(result.error)throw result.error;
       await loadRequests();
-      await loadStaff();
       render();
       toast("تم اعتماد طلب الموظف وإضافته للمصروفات.", "success");
     }catch(error){toast("تعذر اعتماد الطلب: "+(error.message||"خطأ غير معروف"),"error");}
@@ -3923,7 +3930,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="edit")openEditor(btn.dataset.collection,btn.dataset.id);
     else if(action==="delete")await deleteItem(btn.dataset.collection,btn.dataset.id);
     else if(action==="record-request"){
-      if(role==="employee_manager")await recordEmployeeRequestForManager(btn.dataset.id);
+      if(role==="employee_manager" || role==="expense_reviewer")await recordEmployeeRequestForManager(btn.dataset.id);
       else await recordRequest(btn.dataset.id);
     }
     else if(action==="delete-request")await deleteRequest(btn.dataset.id);
