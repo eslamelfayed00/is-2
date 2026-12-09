@@ -228,6 +228,7 @@
   let state = emptyState();
   let recordId = null;
   let requests = [];
+  let expenseCars = [];
   let staffRows = [];
   let employeeAttendanceRows = [];
   let employeeCustomerRows = [];
@@ -569,6 +570,18 @@
         currentView = "staff";
         render();
         await initHrManagerNotifications();
+      } else if (role === "user" && String(session.user.email||"").toLowerCase() === "aw01028111@gmail.com") {
+        expenseCars = await loadExpenseCars();
+        $("bootScreen").hidden = true;
+        $("appShell").hidden = true;
+        $("employeeShell").hidden = false;
+        $("employeeAttendanceGate").hidden = true;
+        $("employeeWorkArea").hidden = false;
+        $("requestDate").value = today();
+        $("employeeWorkArea").querySelectorAll("section").forEach(section => {
+          if (!section.querySelector("#expenseRequestForm")) section.hidden = true;
+        });
+        renderExpenseCarOptions();
       } else if (role === "user") {
         await loadEmployeeAttendance();
         await loadEmployeePortalHrData();
@@ -2471,9 +2484,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     let rows = requests.slice();
     if (q) rows = rows.filter(r=>(String(r.description||"")+" "+String(r.status||"")).toLowerCase().includes(q));
     const pending = rows.filter(r=>r.status==="pending").length;
-    return heading("طلبات الموظفين","طلبات مصروفات المستلزمات المرسلة من حسابات الموظفين.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث القائمة</button>') +
+    return heading("مراجعة المصروفات","طلبات المصروفات المرسلة من AW لمراجعتها بواسطة AN فقط.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث القائمة</button>') +
       '<div class="kpi-grid">' + kpi("طلبات معلقة",pending,"تحتاج مراجعة","red") + kpi("إجمالي الطلبات",requests.length,"كل الطلبات الواردة","") + '</div>' +
-      (rows.length ? '<div class="data-list">' + rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(r.description) + '</div><div class="data-card-sub">' + dateText(r.expense_date) + ' · ' + "طلب من حساب موظف" + '</div></div>' + badge(r.status==="recorded"?"تم التسجيل":"بانتظار الاعتماد",r.status==="recorded"?"ok":"warn") + '</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>' + money(r.amount) + '</strong></div><div class="data-cell"><span>نوع المصروف</span><strong>مستلزمات</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>' + dateText(String(r.created_at||"").slice(0,10)) + '</strong></div><div class="data-cell"><span>الحالة</span><strong>' + esc(r.status) + '</strong></div></div><div class="card-actions">' + (r.status==="pending" ? '<button class="btn btn-primary btn-small" data-action="record-request" data-id="' + esc(r.id) + '">اعتماد وإضافة للمصروفات</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="' + esc(r.id) + '">رفض وحذف</button>' : badge("تمت إضافته إلى المصروفات","ok")) + '</div></article>').join("") + '</div>' : empty("لا توجد طلبات مصروفات."));
+      (rows.length ? '<div class="data-list">' + rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(r.description) + '</div><div class="data-card-sub">' + dateText(r.expense_date) + ' · ' + (r.car_id ? "سيارة مرتبطة: "+esc(r.car_id) : "بدون سيارة") + '</div></div>' + badge(r.status==="recorded"?"تم الاعتماد":(r.status==="rejected"?"مرفوض":"بانتظار المراجعة"),r.status==="recorded"?"ok":(r.status==="rejected"?"danger":"warn")) + '</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>' + money(r.amount) + '</strong></div><div class="data-cell"><span>نوع المصروف</span><strong>' + esc(({supplies:"مستلزمات",operating:"مصروفات تشغيل",maintenance:"صيانة",other:"أخرى"})[r.expense_type]||r.expense_type) + '</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>' + dateText(String(r.created_at||"").slice(0,10)) + '</strong></div><div class="data-cell"><span>الحالة</span><strong>' + esc(r.status) + '</strong></div></div><div class="card-actions">' + (r.status==="pending" ? '<button class="btn btn-primary btn-small" data-action="record-request" data-id="' + esc(r.id) + '">قبول وإضافة للمصروفات</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="' + esc(r.id) + '">رفض الطلب</button>' : (r.status==="recorded"?badge("تمت إضافته إلى المصروفات","ok"):badge("تم رفض الطلب","warn"))) + '</div></article>').join("") + '</div>' : empty("لا توجد طلبات مصروفات."));
   }
 
 
@@ -3499,39 +3512,55 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   async function deleteRequest(id) {
-    if (!confirm("هل تريد رفض الطلب وحذفه نهائياً؟")) return;
-    const result = await db.from("expense_submissions").delete().eq("id",id);
-    if (result.error) { toast("تعذر حذف الطلب: " + result.error.message,"error"); return; }
+    if (!confirm("هل تريد رفض هذا المصروف؟ سيظل محفوظًا في سجل المراجعة ولن يدخل الحسابات.")) return;
+    const result = await db.rpc("reject_expense_request",{target_request_id:id,p_reason:"تم الرفض بواسطة AN"});
+    if (result.error) { toast("تعذر رفض الطلب: " + result.error.message,"error"); return; }
     await loadRequests();
     render();
-    toast("تم حذف الطلب.","success");
+    toast("تم رفض المصروف وحفظ قرار الرفض.","success");
   }
 
+  async function loadExpenseCars() {
+    const result=await db.rpc("expense_submitter_list_available_cars");
+    if(result.error)throw result.error;
+    return Array.isArray(result.data)?result.data:[];
+  }
+  function renderExpenseCarOptions() {
+    const select=$("requestCar");
+    if(!select)return;
+    select.innerHTML='<option value="">بدون ربط بسيارة</option>'+expenseCars.map(car=>'<option value="'+esc(car.id)+'">'+esc([car.model,car.year,car.plate].filter(Boolean).join(" · "))+'</option>').join("");
+    const type=$("requestExpenseType");
+    const sync=()=>{const maintenance=type.value==="maintenance";select.required=maintenance;if(maintenance&&!select.value)select.setCustomValidity("مصروف الصيانة يتطلب اختيار سيارة متاحة.");else select.setCustomValidity("");};
+    type.addEventListener("change",sync);select.addEventListener("change",sync);sync();
+  }
   async function submitEmployeeExpense(event) {
     event.preventDefault();
     const description = $("requestDescription").value.trim();
     const amountValue = num($("requestAmount").value);
     const expenseDate = $("requestDate").value || today();
+    const expenseType=$("requestExpenseType").value;
+    const carId=$("requestCar").value||null;
     const feedback = $("requestFeedback");
     feedback.textContent = "";
-    if (description.length<3 || description.length>500 || amountValue<=0) {
-      feedback.textContent = translateText("يرجى إدخال بيان صحيح ومبلغ أكبر من صفر.");
+    if (description.length<3 || description.length>500 || amountValue<=0 || (expenseType==="maintenance"&&!carId)) {
+      feedback.textContent = "يرجى استكمال نوع المصروف والبيان والمبلغ والسيارة للصيانة.";
       return;
     }
     const button = $("expenseRequestForm").querySelector("button[type=submit]");
     button.disabled = true;
     try {
-      const result = await db.from("expense_submissions").insert({
-        submitted_by:session.user.id, expense_type:"supplies",
-        description:description, amount:amountValue, expense_date:expenseDate
+      const result = await db.rpc("submit_expense_request",{
+        p_expense_type:expenseType,p_description:description,p_amount:amountValue,
+        p_expense_date:expenseDate,p_car_id:carId
       });
       if (result.error) throw result.error;
       $("expenseRequestForm").reset();
       $("requestDate").value = today();
-      feedback.textContent = translateText("تم إرسال الطلب بنجاح إلى الإدارة.");
-      toast("وصل طلب المصروف إلى الإدارة.","success");
+      renderExpenseCarOptions();
+      feedback.textContent = "تم إرسال المصروف إلى AN للمراجعة، ولن يدخل الحسابات قبل الموافقة.";
+      toast("تم إرسال طلب المصروف للمراجعة.","success");
     } catch (error) {
-      feedback.textContent = translateText("تعذر إرسال الطلب: ") + translateText(error.message || "تحقق من الاتصال.");
+      feedback.textContent = "تعذر إرسال الطلب: " + (error.message || "تحقق من الاتصال.");
       feedback.style.color = "var(--red)";
     } finally {
       button.disabled = false;
