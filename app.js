@@ -7,8 +7,39 @@
     url: "https://xnogogvdxforrpdijuuu.supabase.co",
     publishableKey: "sb_publishable_Hgm9b9fTqPS9RWm7QGdeJA_dx4FBZ0m"
   };
+  const nativeAuthStorage = window.ISMotorsAuthStorage;
+  const authStorage = nativeAuthStorage ? {
+    getItem: async (key) => {
+      try {
+        const secureValue = nativeAuthStorage.getItem(key);
+        if (secureValue !== null && secureValue !== undefined) return secureValue;
+      } catch (_) {}
+      try {
+        const legacyValue = window.localStorage.getItem(key);
+        if (legacyValue !== null) {
+          try {
+            if (nativeAuthStorage.setItem(key, legacyValue)) window.localStorage.removeItem(key);
+          } catch (_) {}
+        }
+        return legacyValue;
+      } catch (_) { return null; }
+    },
+    setItem: async (key, value) => {
+      try {
+        if (nativeAuthStorage.setItem(key, value)) {
+          try { window.localStorage.removeItem(key); } catch (_) {}
+          return;
+        }
+      } catch (_) {}
+      window.localStorage.setItem(key, value);
+    },
+    removeItem: async (key) => {
+      try { nativeAuthStorage.removeItem(key); } catch (_) {}
+      try { window.localStorage.removeItem(key); } catch (_) {}
+    }
+  } : window.localStorage;
   const db = window.supabase.createClient(CONFIG.url, CONFIG.publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage }
   });
   const $ = (id) => document.getElementById(id);
   const clone = (value) => JSON.parse(JSON.stringify(value));
