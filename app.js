@@ -2694,13 +2694,30 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
   function downloadCustodyMonthlyCloseExcel() {
     if(!expenseCustodyMonthlyClosing)return;
-    const d=expenseCustodyMonthlyClosing,rows=[
-      ["البند","القيمة بالجنيه"],
+    const d=expenseCustodyMonthlyClosing,c=d.closure||{};
+    const previousExpense=Number(expenseCustodyPreviousMonthlyClosing&&expenseCustodyPreviousMonthlyClosing.expenses_total||0);
+    const expenseDelta=Number(d.expenses_total||0)-previousExpense;
+    const rows=[
+      ["تقرير تقفيل عهدة المصروفات","I.S Motors","الشهر",expenseCustodyCloseMonth],
+      ["حالة التقفيل",c.status||"غير معتمد"],
+      ["ملخص الشهر","القيمة بالجنيه"],
       ["رصيد بداية الشهر",d.opening_balance],["تمويل العهدة",d.funding_total],
-      ["المصروفات",d.expenses_total],["السلف",d.advances_total],
+      ["المصروفات التشغيلية",d.expenses_total],["السلف",d.advances_total],
       ["المبالغ المرتجعة",d.returns_total],["الرصيد المحاسبي الختامي",d.book_balance],
-      ["الرصيد الفعلي",d.closure&&d.closure.actual_balance],
-      ["الفرق",d.closure&&d.closure.difference]
+      ["الرصيد الفعلي بعد الجرد",c.actual_balance],["الفرق",c.difference],
+      ["مصروفات الشهر السابق",previousExpense],["الفرق عن الشهر السابق",expenseDelta],
+      [],
+      ["حركات العهدة","التاريخ","النوع","البيان","المبلغ بالجنيه"],
+      ...(d.movements||[]).map(row=>[null,row.movement_date,row.movement_type,row.description,row.amount]),
+      [],
+      ["تفاصيل المصروفات","التاريخ","البند","البيان","المبلغ بالجنيه"],
+      ...(d.expenses||[]).map(row=>[null,row.date,row.category,row.description,row.amount]),
+      [],
+      ["تفاصيل السلف","التاريخ","الموظف","البيان","المبلغ بالجنيه"],
+      ...(d.advances||[]).map(row=>[null,row.advance_date,row.employee_name,row.reason,row.amount]),
+      [],
+      ["الطلبات المعلقة","التاريخ","البيان","المبلغ بالجنيه"],
+      ...(d.pending_requests||[]).map(row=>[null,row.expense_date,row.description,row.amount])
     ];
     const safe=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
     const csv="\uFEFF"+rows.map(row=>row.map(safe).join(",")).join("\r\n");
@@ -2712,8 +2729,29 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const d=expenseCustodyMonthlyClosing,c=d.closure||{};
     const w=window.open("","_blank");
     if(!w){toast("اسمح بالنوافذ المنبثقة لطباعة التقرير.","error");return;}
-    const rows=[["رصيد بداية الشهر",d.opening_balance],["تمويل العهدة",d.funding_total],["المصروفات",d.expenses_total],["السلف",d.advances_total],["المبالغ المرتجعة",d.returns_total],["الرصيد المحاسبي الختامي",d.book_balance],["الرصيد الفعلي",c.actual_balance],["الفرق",c.difference]];
-    w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقفيل عهدة '+esc(expenseCustodyCloseMonth)+'</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#222}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{border:1px solid #bbb;padding:10px;text-align:right}</style><h2>I.S Motors — تقفيل عهدة المصروفات</h2><p>الشهر: '+esc(expenseCustodyCloseMonth)+' · الحالة: '+esc(c.status||"غير معتمد")+'</p><table><thead><tr><th>البند</th><th>القيمة (ج.م)</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(row[0])+'</td><td>'+esc(row[1]==null?"—":row[1])+'</td></tr>').join("")+'</tbody></table><p>ملاحظات: '+esc(c.notes||"—")+'</p></html>');
+    const table=(headers,rows)=>'<table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join("")+'</tr></thead><tbody>'+
+      (rows.length?rows.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x==null?"—":x)+'</td>').join("")+'</tr>').join(""):'<tr><td colspan="'+headers.length+'">لا توجد بيانات</td></tr>')+'</tbody></table>';
+    const summary=[
+      ["رصيد بداية الشهر",d.opening_balance],["تمويل العهدة",d.funding_total],
+      ["المصروفات التشغيلية",d.expenses_total],["السلف",d.advances_total],
+      ["المبالغ المرتجعة",d.returns_total],["الرصيد المحاسبي الختامي",d.book_balance],
+      ["الرصيد الفعلي بعد الجرد",c.actual_balance],["الفرق",c.difference]
+    ];
+    const movements=(d.movements||[]).map(row=>[row.movement_date,row.movement_type,row.description,row.amount]);
+    const expenses=(d.expenses||[]).map(row=>[row.date,row.category,row.description,row.amount]);
+    const advances=(d.advances||[]).map(row=>[row.advance_date,row.employee_name,row.reason,row.amount]);
+    const pending=(d.pending_requests||[]).map(row=>[row.expense_date,row.description,row.amount]);
+    const previousExpense=Number(expenseCustodyPreviousMonthlyClosing&&expenseCustodyPreviousMonthlyClosing.expenses_total||0);
+    const expenseDelta=Number(d.expenses_total||0)-previousExpense;
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقفيل عهدة '+esc(expenseCustodyCloseMonth)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#222}h2{text-align:center}h3{margin-top:26px}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #bbb;padding:8px;text-align:right;font-size:12px}th{background:#eee}p{margin:8px 0}@media print{body{padding:8px}h3{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}</style>'+
+      '<h2>I.S Motors — تقفيل عهدة المصروفات</h2><p>الشهر: '+esc(expenseCustodyCloseMonth)+' · الحالة: '+esc(c.status||"غير معتمد")+'</p>'+
+      '<h3>ملخص الشهر</h3>'+table(["البند","القيمة (ج.م)"],summary)+
+      '<p>مصروفات الشهر السابق: '+esc(previousExpense)+' ج.م · الفرق عن الشهر السابق: '+esc(expenseDelta)+' ج.م</p>'+
+      '<p>ملاحظات التقفيل: '+esc(c.notes||"—")+'</p>'+
+      '<h3>حركات العهدة</h3>'+table(["التاريخ","النوع","البيان","المبلغ"],movements)+
+      '<h3>تفاصيل المصروفات</h3>'+table(["التاريخ","البند","البيان","المبلغ"],expenses)+
+      '<h3>تفاصيل السلف</h3>'+table(["التاريخ","الموظف","البيان","المبلغ"],advances)+
+      '<h3>الطلبات المعلقة</h3>'+table(["التاريخ","البيان","المبلغ"],pending)+'</html>');
     w.document.close();w.focus();w.print();
   }
   function expenseEmployeeLabel(item){const v=String(item.submittedBy||item.submitted_by||item.employeeName||item.createdBy||"عبده (AN)");return v.length>28?"موظف · "+v.slice(0,8):v;}
