@@ -262,6 +262,8 @@
   let expenseWorkspace = {expenses:[],cars:[],custody_balance:0,custody_movements:[]};
   let adminCustodyWorkspace = {custody_balance:0,custody_movements:[],custody_holder:"AN"};
   let employeeAdvances = [];
+  let expenseCustodyCounts = [];
+  let expenseCustodyCountFrequency = "daily";
   let expenseReviewerTab = "expenses";
   let expenseFilters={from:"",to:"",category:"",employee:""};
   let expenseReportMode="daily";
@@ -599,7 +601,7 @@
         initCoreRealtime();
       } else if (role === "expense_reviewer" && String(session.user.email||"").toLowerCase() === "an01028111@gmail.com") {
         configureNavigationForRole("expense_reviewer");
-        await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances()]);
+        await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts()]);
         $("bootScreen").hidden = true;
         $("employeeShell").hidden = true;
         $("appShell").hidden = false;
@@ -1234,6 +1236,11 @@
     if(result.error)throw result.error;
     employeeAdvances=Array.isArray(result.data)?result.data:[];
   }
+  async function loadExpenseCustodyCounts() {
+    const result=await db.rpc("expense_reviewer_get_custody_counts");
+    if(result.error)throw result.error;
+    expenseCustodyCounts=Array.isArray(result.data)?result.data:[];
+  }
   function expenseReviewerCarName(carId) {
     const car=(expenseWorkspace.cars||[]).find(x=>String(x.id)===String(carId||""));
     return car?[car.model||car.name,car.year,car.plateNumber||car.plate].filter(Boolean).join(" · "):"";
@@ -1244,7 +1251,7 @@
     const refresh=()=>{
       clearTimeout(timer);
       timer=setTimeout(async()=>{
-        try{await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances()]);renderRealtimeSafe();}
+        try{await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts()]);renderRealtimeSafe();}
         catch(error){console.warn("expense reviewer realtime refresh failed",error.message);}
       },250);
     };
@@ -2631,6 +2638,10 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const shownExpenses=q?filteredExpenses.filter(x=>(String(x.description||"")+" "+String(x.category||"")).toLowerCase().includes(q)):filteredExpenses;
     const totalExpenses=expenses.reduce((sum,item)=>sum+amount(item.amount),0);
     const custodyBalance=Number(expenseWorkspace.custody_balance||0),reportRows=expenseReportRows();
+    const todayKey=cairoToday();
+    const todayExpenseRows=expenses.filter(item=>String(item.date||"").slice(0,10)===todayKey);
+    const todayExpenseTotal=todayExpenseRows.reduce((sum,item)=>sum+amount(item.amount),0);
+    const advancesTotal=(employeeAdvances||[]).reduce((sum,item)=>sum+amount(item.amount),0);
     const reportTotal=reportRows.reduce((sum,item)=>sum+amount(item.amount),0);
     const reportBreakdown=[...new Set(reportRows.map(x=>String(x.category||"غير مصنف")))].map(category=>({category,total:reportRows.filter(x=>String(x.category||"غير مصنف")===category).reduce((sum,x)=>sum+amount(x.amount),0)}));
     const rows=q?allRequests.filter(r=>(String(r.description||"")+" "+String(r.status||"")).toLowerCase().includes(q)):allRequests;
@@ -2643,18 +2654,22 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         : "";
       return '<article class="data-card"><div class="data-card-head"><div><strong>'+esc(x.description||"مصروف")+'</strong><div class="data-card-sub">'+dateText(x.date)+' · '+esc(x.category||"غير مصنف")+(x.carId?' · '+esc(expenseReviewerCarName(x.carId)):"")+'</div></div><strong>'+money(x.amount)+'</strong></div><div class="data-card-sub">'+esc(x.paymentMethod||"")+(x.recipient?' · المستلم: '+esc(x.recipient):"")+(x.createdBy?' · تسجيل AN':"")+'</div>'+editor+'</article>';
     }).join("");
-    const requestCards=rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(r.description)+'</div><div class="data-card-sub">'+dateText(r.expense_date)+' · '+(r.car_id?"سيارة: "+esc(expenseReviewerCarName(r.car_id)||r.car_id):"بدون سيارة")+'</div></div>'+badge(r.status==="recorded"?"تم الاعتماد":(r.status==="rejected"?"مرفوض":(r.status==="voided"?"ملغي بعد الاعتماد":"بانتظار المراجعة")),r.status==="recorded"?"ok":(r.status==="rejected"?"danger":(r.status==="voided"?"warn":"warn")))+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>'+money(r.amount)+'</strong></div><div class="data-cell"><span>النوع</span><strong>'+esc(({supplies:"مستلزمات",operating:"مصروفات تشغيل",maintenance:"صيانة",other:"أخرى"})[r.expense_type]||r.expense_type)+'</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>'+dateText(String(r.created_at||"").slice(0,10))+'</strong></div><div class="data-cell"><span>الحالة</span><strong>'+esc(r.status)+'</strong></div></div><div class="card-actions">'+(r.status==="pending"?'<button class="btn btn-primary btn-small" data-action="record-request" data-id="'+esc(r.id)+'">موافقة وخصم من العهدة</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="'+esc(r.id)+'">رفض الطلب</button>':(r.status==="recorded"?badge("تمت إضافته للمصروفات","ok"):(r.status==="voided"?badge("تم إلغاء المصروف بعد الاعتماد","warn"):badge("تم رفض الطلب","warn"))))+'</div></article>').join("");
+    const requestCard=(r)=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(r.description)+'</div><div class="data-card-sub">'+dateText(r.expense_date)+' · '+(r.car_id?"سيارة: "+esc(expenseReviewerCarName(r.car_id)||r.car_id):"بدون سيارة")+'</div></div>'+badge(r.status==="recorded"?"تم الاعتماد":(r.status==="rejected"?"مرفوض":(r.status==="voided"?"ملغي بعد الاعتماد":"بانتظار المراجعة")),r.status==="recorded"?"ok":(r.status==="rejected"?"danger":"warn"))+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>'+money(r.amount)+'</strong></div><div class="data-cell"><span>النوع</span><strong>'+esc(({supplies:"مستلزمات",operating:"مصروفات تشغيل",maintenance:"صيانة",other:"أخرى"})[r.expense_type]||r.expense_type)+'</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>'+dateText(String(r.created_at||"").slice(0,10))+'</strong></div><div class="data-cell"><span>الحالة</span><strong>'+esc(r.status)+'</strong></div></div>'+(r.rejection_reason?'<p class="muted">سبب الرفض: '+esc(r.rejection_reason)+'</p>':"")+'<div class="card-actions">'+(r.status==="pending"?'<button class="btn btn-primary btn-small" data-action="record-request" data-id="'+esc(r.id)+'">موافقة وخصم من العهدة</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="'+esc(r.id)+'">رفض الطلب</button>':(r.status==="recorded"?badge("تمت إضافته للمصروفات","ok"):(r.status==="voided"?badge("تم إلغاء المصروف بعد الاعتماد","warn"):badge("تم رفض الطلب","warn"))))+'</div></article>';
+    const pendingRequestCards=rows.filter(r=>r.status==="pending").map(requestCard).join("");
+    const requestHistoryCards=rows.filter(r=>r.status!=="pending").map(requestCard).join("");
     const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>{const positive=m.movement_type==="funding"||m.movement_type==="return";return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';}).join("");
     return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
-      '<div class="kpi-grid">'+kpi("رصيد العهدة",money(expenseWorkspace.custody_balance||0),"المتاح للصرف",(Number(expenseWorkspace.custody_balance||0)>0?"":"red"))+kpi("طلبات بانتظار المراجعة",pending,"طلبات AW","red")+kpi("إجمالي المصروفات",money(totalExpenses),expenses.length+" مصروف فعلي مسجل","")+'</div>'+
+      '<section class="panel section-gap"><h3>ملخص مسؤول العهدة</h3><div class="kpi-grid">'+kpi("رصيد العهدة الحالي",money(custodyBalance),"المتاح للصرف",custodyBalance>0?"":"red")+kpi("إجمالي المصروفات اليوم",money(todayExpenseTotal),todayExpenseRows.length+" حركة اليوم","")+kpi("الطلبات المعلقة",pending,"طلبات تحتاج مراجعة","red")+kpi("إجمالي السلف",money(advancesTotal),"إجمالي السلف المسجلة","")+'</div></section>'+
       (custodyBalance<=expenseCustodyAlertLimit?'<section class="panel section-gap" style="border:1px solid #d97706;background:rgba(217,119,6,.10)"><strong>تنبيه انخفاض رصيد العهدة</strong><p>رصيد العهدة الحالي '+money(custodyBalance)+' وصل إلى حد التنبيه ('+money(expenseCustodyAlertLimit)+') أو أقل.</p></section>':"")+
       '<section class="panel section-gap"><h3>حد تنبيه انخفاض العهدة</h3><div class="form-grid"><label>حد التنبيه بالجنيه<input id="expenseCustodyAlertLimit" type="number" min="0" step="100" value="'+esc(expenseCustodyAlertLimit)+'"></label><div class="full"><button class="btn btn-outline btn-small" type="button" data-action="save-custody-alert-limit">حفظ حد التنبيه</button></div></div><p class="muted">الحد محفوظ على هذا المتصفح.</p></section>'+
+      '<section class="panel section-gap"><h3>جرد العهدة اليومي أو الأسبوعي</h3><p class="muted">سجّل المبلغ الموجود معك فعليًا. سيقارنه النظام بالرصيد المحاسبي وقت الجرد، دون تعديل رصيد العهدة أو إنشاء حركة مالية تلقائيًا.</p><div class="form-grid"><label>نوع الجرد<select id="custodyCountFrequency"><option value="daily"'+(expenseCustodyCountFrequency==="daily"?" selected":"")+' >يومي</option><option value="weekly"'+(expenseCustodyCountFrequency==="weekly"?" selected":"")+' >أسبوعي</option></select></label><label>المبلغ الموجود فعليًا (ج.م)<input id="custodyActualBalance" type="number" min="0" max="1000000000" step="0.01" placeholder="اكتب المبلغ الفعلي الموجود معك"></label><label class="full">ملاحظات الجرد (اختياري)<textarea id="custodyCountNotes" rows="2" maxlength="500" placeholder="أي ملاحظات عن فرق الجرد"></textarea></label><div class="full"><button class="btn btn-primary btn-small" type="button" data-action="save-custody-count">حفظ الجرد ومقارنة الرصيد</button></div></div><div class="summary-list section-gap"><div class="summary-line"><span>الرصيد المحاسبي الحالي</span><strong>'+money(custodyBalance)+'</strong></div>'+((expenseCustodyCounts||[]).length?'<div class="summary-line"><span>آخر جرد</span><strong>'+(expenseCustodyCounts[0].frequency==="weekly"?"أسبوعي":"يومي")+' · '+dateText(expenseCustodyCounts[0].counted_on)+'</strong></div>':"")+'</div>'+((expenseCustodyCounts||[]).length?'<h4 class="section-gap">سجل آخر عمليات الجرد</h4><div class="summary-list">'+expenseCustodyCounts.slice(0,10).map(row=>'<div class="summary-line"><span>'+(row.frequency==="weekly"?"جرد أسبوعي":"جرد يومي")+' · '+dateText(row.period_start)+(row.frequency==="weekly"?" إلى "+dateText(row.period_end):"")+(row.notes?" · "+esc(row.notes):"")+'</span><strong class="'+(Number(row.difference)<0?"negative":(Number(row.difference)>0?"positive":""))+'">'+(Number(row.difference)>0?"+":"")+money(row.difference)+'</strong></div>').join("")+'</div>':'<p class="muted">لم يتم تسجيل أي جرد حتى الآن.</p>')+'</section>'+
       '<section class="panel section-gap"><h3>فلترة المصروفات</h3><div class="form-grid"><label>من تاريخ<input id="expenseFilterFrom" type="date" value="'+esc(expenseFilters.from)+'"></label><label>إلى تاريخ<input id="expenseFilterTo" type="date" value="'+esc(expenseFilters.to)+'"></label><label>البند<select id="expenseFilterCategory">'+expenseCategoryOptions(expenses,expenseFilters.category)+'</select></label><label>الموظف<select id="expenseFilterEmployee">'+expenseEmployeeOptions(expenses,expenseFilters.employee)+'</select></label><div class="full card-actions"><button class="btn btn-primary btn-small" type="button" data-action="apply-expense-filters">تطبيق الفلترة</button><button class="btn btn-outline btn-small" type="button" data-action="clear-expense-filters">مسح الفلاتر</button></div></div><p class="muted">عدد النتائج: '+shownExpenses.length+' · الإجمالي: '+money(shownExpenses.reduce((sum,x)=>sum+amount(x.amount),0))+'</p></section>'+
       '<section class="panel section-gap"><h3>التقارير اليومية والشهرية</h3><div class="form-grid"><label>نوع التقرير<select id="expenseReportMode"><option value="daily"'+(expenseReportMode==="daily"?" selected":"")+'>يومي</option><option value="monthly"'+(expenseReportMode==="monthly"?" selected":"")+'>شهري</option></select></label><label>الفترة<input id="expenseReportValue" type="'+(expenseReportMode==="daily"?"date":"month")+'" value="'+esc(expenseReportValue||(expenseReportMode==="daily"?today():cairoMonthKey()))+'"></label><div class="full card-actions"><button class="btn btn-primary btn-small" type="button" data-action="show-expense-report">عرض التقرير</button><button class="btn btn-outline btn-small" type="button" data-action="export-expense-report">تصدير Excel</button></div></div><div class="summary-list section-gap"><div class="summary-line"><span>إجمالي التقرير</span><strong>'+money(reportTotal)+'</strong></div><div class="summary-line"><span>عدد المصروفات</span><strong>'+reportRows.length+'</strong></div>'+reportBreakdown.map(x=>'<div class="summary-line"><span>'+esc(x.category)+'</span><strong>'+money(x.total)+'</strong></div>').join("")+'</div><p class="muted">ملف CSV متوافق مع Excel.</p></section>'+
       '<section class="panel section-gap"><h3>العهدة المسلمة من المدير</h3><p class="muted">زيادة العهدة أو استرداد جزء منها تتم من لوحة المدير. سجل كل مصروف فعلي هنا ليُخصم من رصيد العهدة.</p><div class="summary-list section-gap">'+(movements||'<p class="muted">لا توجد حركات عهدة بعد.</p>')+'</div></section>'+
       '<section class="panel section-gap"><h3>تسجيل مصروف فعلي بواسطة AN</h3><p class="muted">يُسجل المصروف مباشرة في مصروفات المعرض ويُخصم من العهدة بعد نجاح الحفظ.</p><form id="anActualExpenseForm" class="form-grid"><label>بند المصروف<select name="category" required><option>إيجار</option><option>رواتب وأجور</option><option>كهرباء ومرافق</option><option>مستلزمات</option><option>صيانة</option><option>تسويق وإعلانات</option><option>انتقالات</option><option>رسوم حكومية</option><option>أخرى</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label>السيارة المرتبطة (للصيانة)<select name="car_id">'+carOptions+'</select></label><label>طريقة الدفع<select name="payment_method"><option>نقداً</option><option>تحويل بنكي</option><option>شيك</option><option>بطاقة</option><option>أخرى</option></select></label><label>المستلم / المورد<input name="recipient" maxlength="160"></label><label class="full">البيان<input name="description" maxlength="500" required></label><label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label><div class="full"><button class="btn btn-primary" type="submit">تسجيل المصروف وخصمه من العهدة</button></div></form></section>'+
       '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة ('+shownExpenses.length+' من '+expenses.length+')</h3>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات فعلية مسجلة."))+'</section>'+
-      '<section class="panel section-gap"><h3>طلبات AW للمراجعة ('+pending+')</h3><p class="muted">تظهر الطلبات هنا فور إرسالها من حساب AW، ولا تدخل الحسابات إلا بعد الموافقة.</p>'+(requestCards?'<div class="data-list">'+requestCards+'</div>':empty("لا توجد طلبات مصروفات."))+'</section>';
+      '<section class="panel section-gap"><h3>صندوق الطلبات المعلقة ('+pending+')</h3><p class="muted">راجع كل طلب ثم اعتمده أو ارفضه. عند الرفض سيُطلب منك تسجيل السبب، والطلب المرفوض يظل محفوظًا في سجل المراجعة.</p>'+(pendingRequestCards?'<div class="data-list">'+pendingRequestCards+'</div>':empty("لا توجد طلبات معلقة حاليًا."))+'</section>'+
+      '<section class="panel section-gap"><h3>سجل الطلبات السابقة ('+(allRequests.length-pending)+')</h3>'+(requestHistoryCards?'<div class="data-list">'+requestHistoryCards+'</div>':empty("لا توجد طلبات سابقة."))+'</section>';
   }
 
 
@@ -3784,12 +3799,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   async function deleteRequest(id) {
-    if (!confirm("هل تريد رفض هذا المصروف؟ سيظل محفوظًا في سجل المراجعة ولن يدخل الحسابات.")) return;
-    const result = await db.rpc("reject_expense_request",{target_request_id:id,p_reason:"تم الرفض بواسطة AN"});
+    const reason=String(prompt("اكتب سبب رفض طلب المصروف:")||"").trim();
+    if(!reason){toast("يجب كتابة سبب الرفض قبل رفض الطلب.","error");return;}
+    if (!confirm("هل أنت متأكد من رفض هذا الطلب؟ سيتم حفظ سبب الرفض في سجل المراجعة.")) return;
+    const result = await db.rpc("reject_expense_request",{target_request_id:id,p_reason:reason});
     if (result.error) { toast("تعذر رفض الطلب: " + result.error.message,"error"); return; }
     await loadRequests();
     render();
-    toast("تم رفض المصروف وحفظ قرار الرفض.","success");
+    toast("تم رفض الطلب وحفظ سبب الرفض.","success");
   }
 
   async function loadExpenseCars() {
@@ -3987,6 +4004,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(action==="show-expense-report"){expenseReportMode=$("expenseReportMode").value==="monthly"?"monthly":"daily";expenseReportValue=$("expenseReportValue").value||(expenseReportMode==="daily"?today():cairoMonthKey());render();return;}
       if(action==="export-expense-report"){downloadExpenseReportExcel();return;}
       if(action==="save-custody-alert-limit"){const value=Number($("expenseCustodyAlertLimit").value);if(!Number.isFinite(value)||value<0){toast("أدخل حد تنبيه صحيحاً.","error");return;}expenseCustodyAlertLimit=value;try{localStorage.setItem("isMotorsExpenseCustodyAlertLimit",String(value));}catch(_){}render();toast("تم حفظ حد تنبيه العهدة.","success");return;}
+      if(action==="save-custody-count"){const frequency=$("custodyCountFrequency").value==="weekly"?"weekly":"daily",actual=Number($("custodyActualBalance").value),notes=String($("custodyCountNotes").value||"").trim();if(!Number.isFinite(actual)||actual<0||actual>1000000000){toast("أدخل المبلغ الفعلي بشكل صحيح.","error");return;}expenseAction.disabled=true;try{const saved=await db.rpc("expense_reviewer_create_custody_count",{p_frequency:frequency,p_actual_balance:actual,p_notes:notes});if(saved.error)throw saved.error;expenseCustodyCountFrequency=frequency;await Promise.all([loadExpenseWorkspace(),loadExpenseCustodyCounts()]);render();const row=saved.data||{};toast("تم حفظ الجرد. الفرق: "+money(row.difference||0),"success");}catch(error){toast("تعذر حفظ الجرد: "+(error.message||"خطأ غير معروف"),"error");}finally{expenseAction.disabled=false;}return;}
       if(action==="record-request"){expenseAction.disabled=true;try{await recordEmployeeRequestForManager(expenseAction.dataset.id);await Promise.all([loadRequests(),loadExpenseWorkspace()]);render();}finally{expenseAction.disabled=false;}return;}
       if(action==="delete-approved-expense"){
         if(!confirm("هل أنت متأكد من حذف المصروف المعتمد؟ سيتم إرجاع قيمته إلى العهدة، وإلغاء اعتماده مع الاحتفاظ بسجل المراجعة."))return;
@@ -4002,7 +4020,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         return;
       }
       if(action==="delete-request"){await deleteRequest(expenseAction.dataset.id);return;}
-      if(action==="refresh-requests"){await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances()]);render();toast("تم تحديث بيانات المصروفات والسلف.","success");return;}
+      if(action==="refresh-requests"){await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts()]);render();toast("تم تحديث بيانات المصروفات والسلف والجرد.","success");return;}
     }
     const debtTab=event.target.closest("[data-debt-tab]");
     if(debtTab){debtSectionTab=debtTab.dataset.debtTab==="debts"?"debts":"installments";render();return;}
