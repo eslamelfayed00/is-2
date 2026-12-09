@@ -260,6 +260,7 @@
   let recordId = null;
   let requests = [];
   let expenseWorkspace = {expenses:[],cars:[],custody_balance:0,custody_movements:[]};
+  let adminCustodyWorkspace = {custody_balance:0,custody_movements:[],custody_holder:"AN"};
   let employeeAdvances = [];
   let expenseReviewerTab = "expenses";
   let expenseCars = [];
@@ -580,6 +581,7 @@
         await loadAdminState();
         await loadFinancialOperations();
         await loadRequests();
+        await loadAdminCustodyWorkspace();
         try { await loadStaff(); } catch (staffError) { staffRows=[]; console.warn("staff dashboard unavailable",staffError.message); }
         $("bootScreen").hidden = true;
         $("employeeShell").hidden = true;
@@ -1214,6 +1216,11 @@
     const result=await db.rpc("expense_reviewer_get_workspace");
     if(result.error)throw result.error;
     expenseWorkspace=result.data||{expenses:[],cars:[],custody_balance:0,custody_movements:[]};
+  }
+  async function loadAdminCustodyWorkspace() {
+    const result=await db.rpc("admin_get_expense_custody_workspace");
+    if(result.error)throw result.error;
+    adminCustodyWorkspace=result.data||{custody_balance:0,custody_movements:[],custody_holder:"AN"};
   }
   async function loadEmployeeAdvances() {
     const result=await db.rpc("expense_reviewer_list_employee_advances");
@@ -2481,7 +2488,19 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       (recent.length ? listMarkup(recent,carCard,"لا توجد سيارات مسجلة.") : empty("لا توجد سيارات مسجلة.")) +
       '</section><section class="panel"><h3>أعلى المصروفات المسجلة</h3>' +
       (topExpenses.length ? '<div class="summary-list">' + topExpenses.map(e=>'<div class="summary-line"><span>' + esc(e.description || e.category || "مصروف") + '<small class="sub-line">' + esc(e.category || "عام") + '</small></span><strong class="negative">' + money(e.amount) + '</strong></div>').join("") + '</div>' : empty("لا توجد مصروفات مسجلة.")) +
-      '</section></div>' + liquidity;
+      '</section></div>' + renderAdminCustodyPanel() + liquidity;
+  }
+
+  function renderAdminCustodyPanel() {
+    const rows=(adminCustodyWorkspace.custody_movements||[]).slice(0,12);
+    const movementRows=rows.map(m=>{
+      const positive=m.movement_type==="funding"||m.movement_type==="return";
+      const label=m.movement_type==="funding"?"تسليم / زيادة عهدة":(m.movement_type==="return"?"استرداد للخزنة":"مصروف فعلي");
+      return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(label)+'<small class="sub-line">'+esc(m.description||"")+'</small></span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';
+    }).join("");
+    return '<section class="panel section-gap"><div class="section-title-row"><div><h3>عهدة المصروفات — AN</h3><p class="panel-note">إدارة العهدة من حساب المدير. تسليم المبلغ يقلل الخزينة، واسترداده يزيدها، والمصروف الفعلي يُخصم من رصيد العهدة فقط.</p></div><strong>'+money(adminCustodyWorkspace.custody_balance||0)+'</strong></div>'+
+      '<form id="adminCustodyForm" class="form-grid"><label>نوع الحركة<select name="operation" required><option value="funding">زيادة / تسليم مبلغ للعهدة</option><option value="return">استرداد مبلغ من العهدة إلى الخزنة</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان<input name="description" maxlength="300" required placeholder="مثال: تغذية عهدة AN لمصروفات الشهر"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ حركة العهدة</button></div></form>'+
+      '<div class="summary-list section-gap">'+(movementRows||'<p class="muted">لا توجد حركات عهدة مسجلة.</p>')+'</div></section>';
   }
 
   function renderCarsManagement() {
@@ -2600,10 +2619,10 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const carOptions='<option value="">بدون ربط بسيارة</option>'+(expenseWorkspace.cars||[]).map(car=>'<option value="'+esc(car.id)+'">'+esc([car.model||car.name,car.year,car.plateNumber||car.plate].filter(Boolean).join(" · "))+'</option>').join("");
     const expenseCards=shownExpenses.map(x=>'<article class="data-card"><div class="data-card-head"><div><strong>'+esc(x.description||"مصروف")+'</strong><div class="data-card-sub">'+dateText(x.date)+' · '+esc(x.category||"غير مصنف")+(x.carId?' · '+esc(expenseReviewerCarName(x.carId)):"")+'</div></div><strong>'+money(x.amount)+'</strong></div><div class="data-card-sub">'+esc(x.paymentMethod||"")+(x.recipient?' · المستلم: '+esc(x.recipient):"")+(x.createdBy?' · تسجيل AN':"")+'</div></article>').join("");
     const requestCards=rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(r.description)+'</div><div class="data-card-sub">'+dateText(r.expense_date)+' · '+(r.car_id?"سيارة: "+esc(expenseReviewerCarName(r.car_id)||r.car_id):"بدون سيارة")+'</div></div>'+badge(r.status==="recorded"?"تم الاعتماد":(r.status==="rejected"?"مرفوض":"بانتظار المراجعة"),r.status==="recorded"?"ok":(r.status==="rejected"?"danger":"warn"))+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>'+money(r.amount)+'</strong></div><div class="data-cell"><span>النوع</span><strong>'+esc(({supplies:"مستلزمات",operating:"مصروفات تشغيل",maintenance:"صيانة",other:"أخرى"})[r.expense_type]||r.expense_type)+'</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>'+dateText(String(r.created_at||"").slice(0,10))+'</strong></div><div class="data-cell"><span>الحالة</span><strong>'+esc(r.status)+'</strong></div></div><div class="card-actions">'+(r.status==="pending"?'<button class="btn btn-primary btn-small" data-action="record-request" data-id="'+esc(r.id)+'">موافقة وخصم من العهدة</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="'+esc(r.id)+'">رفض الطلب</button>':(r.status==="recorded"?badge("تمت إضافته للمصروفات","ok"):badge("تم رفض الطلب","warn")))+'</div></article>').join("");
-    const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>'<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(m.movement_type==="funding"?"positive":"negative")+'">'+(m.movement_type==="funding"?"+":"−")+money(m.amount)+'</strong></div>').join("");
+    const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>{const positive=m.movement_type==="funding"||m.movement_type==="return";return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';}).join("");
     return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<div class="kpi-grid">'+kpi("رصيد العهدة",money(expenseWorkspace.custody_balance||0),"المتاح للصرف",(Number(expenseWorkspace.custody_balance||0)>0?"":"red"))+kpi("طلبات بانتظار المراجعة",pending,"طلبات AW","red")+kpi("المصروفات المسجلة",expenses.length,"المصروفات الفعلية","")+'</div>'+
-      '<section class="panel section-gap"><h3>إضافة / تغذية العهدة</h3><p class="muted">سجل مبلغ العهدة عند البداية، ويمكن إضافة مبالغ جديدة لاحقًا. كل مصروف معتمد يُخصم تلقائيًا.</p><form id="expenseCustodyForm" class="form-grid"><label>مبلغ العهدة (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان<input name="description" maxlength="300" required placeholder="مثال: عهدة تشغيل المعرض"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ مبلغ العهدة</button></div></form><div class="summary-list section-gap">'+(movements||'<p class="muted">لا توجد حركات عهدة بعد.</p>')+'</div></section>'+
+      '<section class="panel section-gap"><h3>العهدة المسلمة من المدير</h3><p class="muted">زيادة العهدة أو استرداد جزء منها تتم من لوحة المدير. سجل كل مصروف فعلي هنا ليُخصم من رصيد العهدة.</p><div class="summary-list section-gap">'+(movements||'<p class="muted">لا توجد حركات عهدة بعد.</p>')+'</div></section>'+
       '<section class="panel section-gap"><h3>تسجيل مصروف فعلي بواسطة AN</h3><p class="muted">يُسجل المصروف مباشرة في مصروفات المعرض ويُخصم من العهدة بعد نجاح الحفظ.</p><form id="anActualExpenseForm" class="form-grid"><label>بند المصروف<select name="category" required><option>إيجار</option><option>رواتب وأجور</option><option>كهرباء ومرافق</option><option>مستلزمات</option><option>صيانة</option><option>تسويق وإعلانات</option><option>انتقالات</option><option>رسوم حكومية</option><option>أخرى</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label>السيارة المرتبطة (للصيانة)<select name="car_id">'+carOptions+'</select></label><label>طريقة الدفع<select name="payment_method"><option>نقداً</option><option>تحويل بنكي</option><option>شيك</option><option>بطاقة</option><option>أخرى</option></select></label><label>المستلم / المورد<input name="recipient" maxlength="160"></label><label class="full">البيان<input name="description" maxlength="500" required></label><label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label><div class="full"><button class="btn btn-primary" type="submit">تسجيل المصروف وخصمه من العهدة</button></div></form></section>'+
       '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة ('+expenses.length+')</h3>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات فعلية مسجلة."))+'</section>'+
       '<section class="panel section-gap"><h3>طلبات AW للمراجعة ('+pending+')</h3><p class="muted">تظهر الطلبات هنا فور إرسالها من حساب AW، ولا تدخل الحسابات إلا بعد الموافقة.</p>'+(requestCards?'<div class="data-list">'+requestCards+'</div>':empty("لا توجد طلبات مصروفات."))+'</section>';
@@ -3878,6 +3897,26 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       }
       await Promise.all([loadRequests(),loadExpenseWorkspace()]);render();
     }catch(error){toast("تعذر حفظ العملية: "+(error.message||"خطأ غير معروف"),"error");}
+    finally{if(button)button.disabled=false;}
+  });
+  $("mainContent").addEventListener("submit",async(event)=>{
+    const form=event.target;
+    if(form.id!=="adminCustodyForm"||role!=="admin")return;
+    event.preventDefault();
+    const button=form.querySelector('button[type="submit"]');
+    if(button)button.disabled=true;
+    try{
+      const result=await db.rpc("admin_adjust_expense_custody",{
+        p_operation:form.elements.operation.value,
+        p_amount:num(form.elements.amount.value),
+        p_description:form.elements.description.value.trim(),
+        p_date:form.elements.date.value||today()
+      });
+      if(result.error)throw result.error;
+      await Promise.all([loadAdminCustodyWorkspace(),loadFinancialOperations()]);
+      render();
+      toast(form.elements.operation.value==="funding"?"تمت زيادة عهدة AN وتحديث رصيد الخزينة.":"تم استرداد المبلغ إلى الخزنة وتحديث السيولة.","success");
+    }catch(error){toast("تعذر حفظ حركة العهدة: "+(error.message||"خطأ غير معروف"),"error");}
     finally{if(button)button.disabled=false;}
   });
   $("notificationsPanel").addEventListener("click",async(event)=>{
