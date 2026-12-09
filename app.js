@@ -263,6 +263,10 @@
   let adminCustodyWorkspace = {custody_balance:0,custody_movements:[],custody_holder:"AN"};
   let employeeAdvances = [];
   let expenseReviewerTab = "expenses";
+  let expenseFilters={from:"",to:"",category:"",employee:""};
+  let expenseReportMode="daily";
+  let expenseReportValue="";
+  let expenseCustodyAlertLimit=5000;
   let expenseCars = [];
   let staffRows = [];
   let employeeAttendanceRows = [];
@@ -293,6 +297,7 @@
   let lastSystemErrorReport = 0;
   const PUSH_API = "/api/push";
 
+  try{const v=localStorage.getItem("isMotorsExpenseCustodyAlertLimit");if(v!==null&&Number.isFinite(Number(v))&&Number(v)>=0)expenseCustodyAlertLimit=Number(v);}catch(_){}
   function b64UrlToBytes(value) {
     const padding = "=".repeat((4 - value.length % 4) % 4);
     const raw = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
@@ -2593,14 +2598,31 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<section class="panel section-gap"><h3>سجل سلف الموظفين ('+rows.length+')</h3>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>';
   }
 
+
+  function expenseEmployeeLabel(item){const v=String(item.submittedBy||item.submitted_by||item.employeeName||item.createdBy||"عبده (AN)");return v.length>28?"موظف · "+v.slice(0,8):v;}
+  function expenseReportRows(){const rows=(expenseWorkspace.expenses||[]).slice();return expenseReportMode==="monthly"?rows.filter(x=>String(x.date||"").slice(0,7)===expenseReportValue):rows.filter(x=>String(x.date||"").slice(0,10)===expenseReportValue);}
+  function downloadExpenseReportExcel(){
+    const rows=expenseReportRows(),headers=["التاريخ","البند","البيان","الموظف","المبلغ بالجنيه","طريقة الدفع","المستلم","ملاحظات"];
+    const safe=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+    const csv="\uFEFF"+headers.map(safe).join(",")+"\r\n"+rows.map(x=>[x.date,x.category,x.description,expenseEmployeeLabel(x),x.amount,x.paymentMethod,x.recipient,x.notes].map(safe).join(",")).join("\r\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="IS-Motors-expenses-"+expenseReportMode+"-"+expenseReportValue+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  }
+  function expenseCategoryOptions(expenses,selected){const values=[...new Set(expenses.map(x=>String(x.category||"غير مصنف")))].sort();return '<option value="">كل البنود</option>'+values.map(v=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join("");}
+  function expenseEmployeeOptions(expenses,selected){const values=[...new Set(expenses.map(expenseEmployeeLabel))].sort();return '<option value="">كل الموظفين</option>'+values.map(v=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join("");}
+
   function renderRequests() {
     if(role==="expense_reviewer"&&expenseReviewerTab==="advances")return renderEmployeeAdvances();
     const q=($("globalSearch").value||"").trim().toLowerCase();
     const allRequests=requests.slice();
     const pending=allRequests.filter(r=>r.status==="pending").length;
     const expenses=(expenseWorkspace.expenses||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-    const shownExpenses=q?expenses.filter(x=>(String(x.description||"")+" "+String(x.category||"")).toLowerCase().includes(q)):expenses;
+    const filteredExpenses=expenses.filter(x=>{const d=String(x.date||"").slice(0,10);return (!expenseFilters.from||d>=expenseFilters.from)&&(!expenseFilters.to||d<=expenseFilters.to)&&(!expenseFilters.category||String(x.category||"غير مصنف")===expenseFilters.category)&&(!expenseFilters.employee||expenseEmployeeLabel(x)===expenseFilters.employee);});
+    const shownExpenses=q?filteredExpenses.filter(x=>(String(x.description||"")+" "+String(x.category||"")).toLowerCase().includes(q)):filteredExpenses;
     const totalExpenses=expenses.reduce((sum,item)=>sum+amount(item.amount),0);
+    const custodyBalance=Number(expenseWorkspace.custody_balance||0),reportRows=expenseReportRows();
+    const reportTotal=reportRows.reduce((sum,item)=>sum+amount(item.amount),0);
+    const reportBreakdown=[...new Set(reportRows.map(x=>String(x.category||"غير مصنف")))].map(category=>({category,total:reportRows.filter(x=>String(x.category||"غير مصنف")===category).reduce((sum,x)=>sum+amount(x.amount),0)}));
     const rows=q?allRequests.filter(r=>(String(r.description||"")+" "+String(r.status||"")).toLowerCase().includes(q)):allRequests;
     const carOptions='<option value="">بدون ربط بسيارة</option>'+(expenseWorkspace.cars||[]).map(car=>'<option value="'+esc(car.id)+'">'+esc([car.model||car.name,car.year,car.plateNumber||car.plate].filter(Boolean).join(" · "))+'</option>').join("");
     const expenseCards=shownExpenses.map(x=>{
@@ -2615,9 +2637,13 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>{const positive=m.movement_type==="funding"||m.movement_type==="return";return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';}).join("");
     return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<div class="kpi-grid">'+kpi("رصيد العهدة",money(expenseWorkspace.custody_balance||0),"المتاح للصرف",(Number(expenseWorkspace.custody_balance||0)>0?"":"red"))+kpi("طلبات بانتظار المراجعة",pending,"طلبات AW","red")+kpi("إجمالي المصروفات",money(totalExpenses),expenses.length+" مصروف فعلي مسجل","")+'</div>'+
+      (custodyBalance<=expenseCustodyAlertLimit?'<section class="panel section-gap" style="border:1px solid #d97706;background:rgba(217,119,6,.10)"><strong>تنبيه انخفاض رصيد العهدة</strong><p>رصيد العهدة الحالي '+money(custodyBalance)+' وصل إلى حد التنبيه ('+money(expenseCustodyAlertLimit)+') أو أقل.</p></section>':"")+
+      '<section class="panel section-gap"><h3>حد تنبيه انخفاض العهدة</h3><div class="form-grid"><label>حد التنبيه بالجنيه<input id="expenseCustodyAlertLimit" type="number" min="0" step="100" value="'+esc(expenseCustodyAlertLimit)+'"></label><div class="full"><button class="btn btn-outline btn-small" type="button" data-action="save-custody-alert-limit">حفظ حد التنبيه</button></div></div><p class="muted">الحد محفوظ على هذا المتصفح.</p></section>'+
+      '<section class="panel section-gap"><h3>فلترة المصروفات</h3><div class="form-grid"><label>من تاريخ<input id="expenseFilterFrom" type="date" value="'+esc(expenseFilters.from)+'"></label><label>إلى تاريخ<input id="expenseFilterTo" type="date" value="'+esc(expenseFilters.to)+'"></label><label>البند<select id="expenseFilterCategory">'+expenseCategoryOptions(expenses,expenseFilters.category)+'</select></label><label>الموظف<select id="expenseFilterEmployee">'+expenseEmployeeOptions(expenses,expenseFilters.employee)+'</select></label><div class="full card-actions"><button class="btn btn-primary btn-small" type="button" data-action="apply-expense-filters">تطبيق الفلترة</button><button class="btn btn-outline btn-small" type="button" data-action="clear-expense-filters">مسح الفلاتر</button></div></div><p class="muted">عدد النتائج: '+shownExpenses.length+' · الإجمالي: '+money(shownExpenses.reduce((sum,x)=>sum+amount(x.amount),0))+'</p></section>'+
+      '<section class="panel section-gap"><h3>التقارير اليومية والشهرية</h3><div class="form-grid"><label>نوع التقرير<select id="expenseReportMode"><option value="daily"'+(expenseReportMode==="daily"?" selected":"")+'>يومي</option><option value="monthly"'+(expenseReportMode==="monthly"?" selected":"")+'>شهري</option></select></label><label>الفترة<input id="expenseReportValue" type="'+(expenseReportMode==="daily"?"date":"month")+'" value="'+esc(expenseReportValue||(expenseReportMode==="daily"?today():cairoMonthKey()))+'"></label><div class="full card-actions"><button class="btn btn-primary btn-small" type="button" data-action="show-expense-report">عرض التقرير</button><button class="btn btn-outline btn-small" type="button" data-action="export-expense-report">تصدير Excel</button></div></div><div class="summary-list section-gap"><div class="summary-line"><span>إجمالي التقرير</span><strong>'+money(reportTotal)+'</strong></div><div class="summary-line"><span>عدد المصروفات</span><strong>'+reportRows.length+'</strong></div>'+reportBreakdown.map(x=>'<div class="summary-line"><span>'+esc(x.category)+'</span><strong>'+money(x.total)+'</strong></div>').join("")+'</div><p class="muted">ملف CSV متوافق مع Excel.</p></section>'+
       '<section class="panel section-gap"><h3>العهدة المسلمة من المدير</h3><p class="muted">زيادة العهدة أو استرداد جزء منها تتم من لوحة المدير. سجل كل مصروف فعلي هنا ليُخصم من رصيد العهدة.</p><div class="summary-list section-gap">'+(movements||'<p class="muted">لا توجد حركات عهدة بعد.</p>')+'</div></section>'+
       '<section class="panel section-gap"><h3>تسجيل مصروف فعلي بواسطة AN</h3><p class="muted">يُسجل المصروف مباشرة في مصروفات المعرض ويُخصم من العهدة بعد نجاح الحفظ.</p><form id="anActualExpenseForm" class="form-grid"><label>بند المصروف<select name="category" required><option>إيجار</option><option>رواتب وأجور</option><option>كهرباء ومرافق</option><option>مستلزمات</option><option>صيانة</option><option>تسويق وإعلانات</option><option>انتقالات</option><option>رسوم حكومية</option><option>أخرى</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label>السيارة المرتبطة (للصيانة)<select name="car_id">'+carOptions+'</select></label><label>طريقة الدفع<select name="payment_method"><option>نقداً</option><option>تحويل بنكي</option><option>شيك</option><option>بطاقة</option><option>أخرى</option></select></label><label>المستلم / المورد<input name="recipient" maxlength="160"></label><label class="full">البيان<input name="description" maxlength="500" required></label><label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label><div class="full"><button class="btn btn-primary" type="submit">تسجيل المصروف وخصمه من العهدة</button></div></form></section>'+
-      '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة ('+expenses.length+')</h3>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات فعلية مسجلة."))+'</section>'+
+      '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة ('+shownExpenses.length+' من '+expenses.length+')</h3>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات فعلية مسجلة."))+'</section>'+
       '<section class="panel section-gap"><h3>طلبات AW للمراجعة ('+pending+')</h3><p class="muted">تظهر الطلبات هنا فور إرسالها من حساب AW، ولا تدخل الحسابات إلا بعد الموافقة.</p>'+(requestCards?'<div class="data-list">'+requestCards+'</div>':empty("لا توجد طلبات مصروفات."))+'</section>';
   }
 
@@ -3946,6 +3972,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const action=expenseAction.dataset.action;
       if(action==="advances-tab"){expenseReviewerTab=expenseAction.dataset.tab==="advances"?"advances":"expenses";render();return;}
       if(action==="enable-an-notifications"){enablePhonePush();return;}
+      if(action==="apply-expense-filters"){expenseFilters={from:$("expenseFilterFrom").value,to:$("expenseFilterTo").value,category:$("expenseFilterCategory").value,employee:$("expenseFilterEmployee").value};render();return;}
+      if(action==="clear-expense-filters"){expenseFilters={from:"",to:"",category:"",employee:""};render();return;}
+      if(action==="show-expense-report"){expenseReportMode=$("expenseReportMode").value==="monthly"?"monthly":"daily";expenseReportValue=$("expenseReportValue").value||(expenseReportMode==="daily"?today():cairoMonthKey());render();return;}
+      if(action==="export-expense-report"){downloadExpenseReportExcel();return;}
+      if(action==="save-custody-alert-limit"){const value=Number($("expenseCustodyAlertLimit").value);if(!Number.isFinite(value)||value<0){toast("أدخل حد تنبيه صحيحاً.","error");return;}expenseCustodyAlertLimit=value;try{localStorage.setItem("isMotorsExpenseCustodyAlertLimit",String(value));}catch(_){}render();toast("تم حفظ حد تنبيه العهدة.","success");return;}
       if(action==="record-request"){expenseAction.disabled=true;try{await recordEmployeeRequestForManager(expenseAction.dataset.id);await Promise.all([loadRequests(),loadExpenseWorkspace()]);render();}finally{expenseAction.disabled=false;}return;}
       if(action==="delete-approved-expense"){
         if(!confirm("هل أنت متأكد من حذف المصروف المعتمد؟ سيتم إرجاع قيمته إلى العهدة، وإلغاء اعتماده مع الاحتفاظ بسجل المراجعة."))return;
