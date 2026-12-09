@@ -598,8 +598,8 @@
         $("bootScreen").hidden = true;
         $("employeeShell").hidden = true;
         $("appShell").hidden = false;
-        $("roleBadge").textContent = "مسؤول المصروفات والعهدة";
-        $("userLine").textContent = session.user.email || "";
+        $("roleBadge").textContent = "عبده · مسؤول المصروفات والعهدة";
+        $("userLine").textContent = "عبده";
         currentView = "requests";
         render();
         await initExpenseReviewerRealtime();
@@ -618,6 +618,8 @@
         render();
         await initHrManagerNotifications();
       } else if (role === "user" && String(session.user.email||"").toLowerCase() === "aw01028111@gmail.com") {
+        const awBadge=$("employeeShell").querySelector(".user-badge");
+        if(awBadge)awBadge.textContent="سلمى";
         expenseCars = await loadExpenseCars();
         $("bootScreen").hidden = true;
         $("appShell").hidden = true;
@@ -1247,7 +1249,7 @@
         const row=payload&&payload.new?payload.new:{};
         if(window.ISMotorsNative&&typeof window.ISMotorsNative.showNotification==="function"){
           const details=[String(row.description||"طلب مصروف جديد"),money(row.amount)];
-          window.ISMotorsNative.showNotification("طلب مصروف جديد من AW",details.join(" · "),"expense-submission:"+String(row.id||"new"));
+          window.ISMotorsNative.showNotification("طلب مصروف جديد من سلمى",details.join(" · "),"expense-submission:"+String(row.id||"new"));
         }
       })
       .on("postgres_changes",{event:"*",schema:"public",table:"expense_custody_movements"},refresh)
@@ -2581,19 +2583,6 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const rows=(employeeAdvances||[]);
     const outstanding=rows.reduce((sum,row)=>sum+amount(row.remaining_amount),0);
     const openCount=rows.filter(row=>row.status==="open"&&amount(row.remaining_amount)>0).length;
-    const employeeTotalsMap=new Map();
-    rows.forEach(row=>{
-      const employeeName=String(row.employee_name||"غير محدد").trim()||"غير محدد";
-      const key=employeeName.toLocaleLowerCase("ar");
-      const current=employeeTotalsMap.get(key)||{employee_name:employeeName,advance_total:0,repaid_total:0,remaining_total:0,advance_count:0};
-      current.advance_total+=amount(row.amount);
-      current.repaid_total+=amount(row.total_repaid);
-      current.remaining_total+=amount(row.remaining_amount);
-      current.advance_count+=1;
-      employeeTotalsMap.set(key,current);
-    });
-    const employeeTotals=Array.from(employeeTotalsMap.values()).sort((a,b)=>a.employee_name.localeCompare(b.employee_name,"ar"));
-    const employeeTotalCards=employeeTotals.map(person=>'<article class="data-card"><div class="data-card-head"><div class="data-card-title">'+esc(person.employee_name)+'</div>'+badge(person.remaining_total>0?"عليه سلفة":"مسدد بالكامل",person.remaining_total>0?"warn":"ok")+'</div><div class="data-card-grid"><div class="data-cell"><span>إجمالي السلف</span><strong>'+money(person.advance_total)+'</strong></div><div class="data-cell"><span>إجمالي المسدد</span><strong class="positive">'+money(person.repaid_total)+'</strong></div><div class="data-cell"><span>إجمالي المتبقي</span><strong class="negative">'+money(person.remaining_total)+'</strong></div><div class="data-cell"><span>عدد السلف</span><strong>'+person.advance_count+'</strong></div></div></article>').join("");
     const cards=rows.map(row=>{
       const repayments=(row.repayments||[]).map(payment=>'<div class="summary-line"><span>'+dateText(payment.repayment_date)+' · '+esc(payment.notes||"سداد سلفة")+'</span><strong class="positive">− '+money(payment.amount)+'</strong></div>').join("");
       const repaymentForm=row.status==="paid"||amount(row.remaining_amount)<=0
@@ -2602,9 +2591,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(row.employee_name)+'</div><div class="data-card-sub">'+dateText(row.advance_date)+' · '+esc(row.reason||"سلفة موظف")+'</div></div>'+badge(amount(row.remaining_amount)>0?"سلفة قائمة":"تم السداد",amount(row.remaining_amount)>0?"warn":"ok")+'</div><div class="data-card-grid"><div class="data-cell"><span>قيمة السلفة</span><strong>'+money(row.amount)+'</strong></div><div class="data-cell"><span>إجمالي المسدد</span><strong class="positive">'+money(row.total_repaid)+'</strong></div><div class="data-cell"><span>المتبقي</span><strong class="negative">'+money(row.remaining_amount)+'</strong></div></div>'+repaymentForm+(repayments?'<div class="summary-list section-gap"><strong>سجل دفعات السداد</strong>'+repayments+'</div>':"")+'</article>';
     }).join("");
     return '<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button></div>'+
-      heading("سلف الموظفين","سجل مستقل يديره حساب AN فقط. لا تُضاف السلف أو دفعات سدادها إلى مصروفات المعرض أو الخزينة أو التقارير المالية.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
+      heading("سلف الموظفين","سجل مستقل يديره عبده فقط. تُخصم قيمة السلفة من العهدة عند تسجيلها، ويُضاف المبلغ المسدد مرة أخرى إلى العهدة عند التحصيل، دون تسجيلها كمصروف في حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<div class="kpi-grid">'+kpi("إجمالي السلف القائمة",money(outstanding),"المتبقي على جميع الموظفين",outstanding>0?"red":"green")+kpi("عدد السلف المفتوحة",openCount,"سلف لم تُسدد بالكامل","")+kpi("إجمالي السجلات",rows.length,"سجل سلف مستقل","")+'</div>'+
-      '<section class="panel section-gap"><h3>إجمالي السلف لكل موظف</h3>'+(employeeTotalCards?'<div class="data-list">'+employeeTotalCards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>'+
       '<section class="panel section-gap"><h3>تسجيل سلفة لموظف</h3><form id="employeeAdvanceForm" class="form-grid"><label>اسم الموظف<input name="employee_name" maxlength="120" required placeholder="اسم الموظف"></label><label>مبلغ السلفة (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ السلفة<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان / السبب<input name="reason" maxlength="500" placeholder="اختياري"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ السلفة</button></div></form></section>'+
       '<section class="panel section-gap"><h3>سجل سلف الموظفين ('+rows.length+')</h3>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>';
   }
@@ -2616,13 +2604,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const pending=allRequests.filter(r=>r.status==="pending").length;
     const expenses=(expenseWorkspace.expenses||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
     const shownExpenses=q?expenses.filter(x=>(String(x.description||"")+" "+String(x.category||"")).toLowerCase().includes(q)):expenses;
+    const totalExpenses=expenses.reduce((sum,item)=>sum+amount(item.amount),0);
     const rows=q?allRequests.filter(r=>(String(r.description||"")+" "+String(r.status||"")).toLowerCase().includes(q)):allRequests;
     const carOptions='<option value="">بدون ربط بسيارة</option>'+(expenseWorkspace.cars||[]).map(car=>'<option value="'+esc(car.id)+'">'+esc([car.model||car.name,car.year,car.plateNumber||car.plate].filter(Boolean).join(" · "))+'</option>').join("");
     const expenseCards=shownExpenses.map(x=>'<article class="data-card"><div class="data-card-head"><div><strong>'+esc(x.description||"مصروف")+'</strong><div class="data-card-sub">'+dateText(x.date)+' · '+esc(x.category||"غير مصنف")+(x.carId?' · '+esc(expenseReviewerCarName(x.carId)):"")+'</div></div><strong>'+money(x.amount)+'</strong></div><div class="data-card-sub">'+esc(x.paymentMethod||"")+(x.recipient?' · المستلم: '+esc(x.recipient):"")+(x.createdBy?' · تسجيل AN':"")+'</div></article>').join("");
     const requestCards=rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(r.description)+'</div><div class="data-card-sub">'+dateText(r.expense_date)+' · '+(r.car_id?"سيارة: "+esc(expenseReviewerCarName(r.car_id)||r.car_id):"بدون سيارة")+'</div></div>'+badge(r.status==="recorded"?"تم الاعتماد":(r.status==="rejected"?"مرفوض":"بانتظار المراجعة"),r.status==="recorded"?"ok":(r.status==="rejected"?"danger":"warn"))+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>'+money(r.amount)+'</strong></div><div class="data-cell"><span>النوع</span><strong>'+esc(({supplies:"مستلزمات",operating:"مصروفات تشغيل",maintenance:"صيانة",other:"أخرى"})[r.expense_type]||r.expense_type)+'</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>'+dateText(String(r.created_at||"").slice(0,10))+'</strong></div><div class="data-cell"><span>الحالة</span><strong>'+esc(r.status)+'</strong></div></div><div class="card-actions">'+(r.status==="pending"?'<button class="btn btn-primary btn-small" data-action="record-request" data-id="'+esc(r.id)+'">موافقة وخصم من العهدة</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="'+esc(r.id)+'">رفض الطلب</button>':(r.status==="recorded"?badge("تمت إضافته للمصروفات","ok"):badge("تم رفض الطلب","warn")))+'</div></article>').join("");
     const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>{const positive=m.movement_type==="funding"||m.movement_type==="return";return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';}).join("");
     return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
-      '<div class="kpi-grid">'+kpi("رصيد العهدة",money(expenseWorkspace.custody_balance||0),"المتاح للصرف",(Number(expenseWorkspace.custody_balance||0)>0?"":"red"))+kpi("طلبات بانتظار المراجعة",pending,"طلبات AW","red")+kpi("المصروفات المسجلة",expenses.length,"المصروفات الفعلية","")+'</div>'+
+      '<div class="kpi-grid">'+kpi("رصيد العهدة",money(expenseWorkspace.custody_balance||0),"المتاح للصرف",(Number(expenseWorkspace.custody_balance||0)>0?"":"red"))+kpi("طلبات بانتظار المراجعة",pending,"طلبات AW","red")+kpi("إجمالي المصروفات",money(totalExpenses),expenses.length+" مصروف فعلي مسجل","")+'</div>'+
       '<section class="panel section-gap"><h3>العهدة المسلمة من المدير</h3><p class="muted">زيادة العهدة أو استرداد جزء منها تتم من لوحة المدير. سجل كل مصروف فعلي هنا ليُخصم من رصيد العهدة.</p><div class="summary-list section-gap">'+(movements||'<p class="muted">لا توجد حركات عهدة بعد.</p>')+'</div></section>'+
       '<section class="panel section-gap"><h3>تسجيل مصروف فعلي بواسطة AN</h3><p class="muted">يُسجل المصروف مباشرة في مصروفات المعرض ويُخصم من العهدة بعد نجاح الحفظ.</p><form id="anActualExpenseForm" class="form-grid"><label>بند المصروف<select name="category" required><option>إيجار</option><option>رواتب وأجور</option><option>كهرباء ومرافق</option><option>مستلزمات</option><option>صيانة</option><option>تسويق وإعلانات</option><option>انتقالات</option><option>رسوم حكومية</option><option>أخرى</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label>السيارة المرتبطة (للصيانة)<select name="car_id">'+carOptions+'</select></label><label>طريقة الدفع<select name="payment_method"><option>نقداً</option><option>تحويل بنكي</option><option>شيك</option><option>بطاقة</option><option>أخرى</option></select></label><label>المستلم / المورد<input name="recipient" maxlength="160"></label><label class="full">البيان<input name="description" maxlength="500" required></label><label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label><div class="full"><button class="btn btn-primary" type="submit">تسجيل المصروف وخصمه من العهدة</button></div></form></section>'+
       '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة ('+expenses.length+')</h3>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات فعلية مسجلة."))+'</section>'+
