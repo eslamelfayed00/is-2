@@ -2482,13 +2482,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       kpi("السيولة المتاحة لشراء السيارات",money(funds.availableForPurchase),"الخزينة + البنك + رأس المال غير المستثمر في السيارات والزيادات غير المرتبطة بسيارات",(funds.availableForPurchase)>=0?"green":"red") +
       '</div>' +
       '<div class="dashboard-info-strip"><span>عدد السيارات: <b>' + m.cars + '</b></span><span>سيارات قيد البيع: <b>' + m.inventory + '</b></span><span>السيارات المباعة: <b>' + m.sold + '</b></span><span>تكلفة إجمالي السيارات المسجلة: <b>' + money(m.purchase) + '</b></span></div>' +
+      renderAdminCustodyPanel() +
       dashboardDetails +
       renderManagementSuggestions(true) +
       '<div class="two-col section-gap"><section class="panel"><h3>أحدث السيارات المسجلة</h3>' +
       (recent.length ? listMarkup(recent,carCard,"لا توجد سيارات مسجلة.") : empty("لا توجد سيارات مسجلة.")) +
       '</section><section class="panel"><h3>أعلى المصروفات المسجلة</h3>' +
       (topExpenses.length ? '<div class="summary-list">' + topExpenses.map(e=>'<div class="summary-line"><span>' + esc(e.description || e.category || "مصروف") + '<small class="sub-line">' + esc(e.category || "عام") + '</small></span><strong class="negative">' + money(e.amount) + '</strong></div>').join("") + '</div>' : empty("لا توجد مصروفات مسجلة.")) +
-      '</section></div>' + renderAdminCustodyPanel() + liquidity;
+      '</section></div>' + liquidity;
   }
 
   function renderAdminCustodyPanel() {
