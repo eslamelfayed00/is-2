@@ -2603,8 +2603,15 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const totalExpenses=expenses.reduce((sum,item)=>sum+amount(item.amount),0);
     const rows=q?allRequests.filter(r=>(String(r.description||"")+" "+String(r.status||"")).toLowerCase().includes(q)):allRequests;
     const carOptions='<option value="">بدون ربط بسيارة</option>'+(expenseWorkspace.cars||[]).map(car=>'<option value="'+esc(car.id)+'">'+esc([car.model||car.name,car.year,car.plateNumber||car.plate].filter(Boolean).join(" · "))+'</option>').join("");
-    const expenseCards=shownExpenses.map(x=>'<article class="data-card"><div class="data-card-head"><div><strong>'+esc(x.description||"مصروف")+'</strong><div class="data-card-sub">'+dateText(x.date)+' · '+esc(x.category||"غير مصنف")+(x.carId?' · '+esc(expenseReviewerCarName(x.carId)):"")+'</div></div><strong>'+money(x.amount)+'</strong></div><div class="data-card-sub">'+esc(x.paymentMethod||"")+(x.recipient?' · المستلم: '+esc(x.recipient):"")+(x.createdBy?' · تسجيل AN':"")+'</div></article>').join("");
-    const requestCards=rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(r.description)+'</div><div class="data-card-sub">'+dateText(r.expense_date)+' · '+(r.car_id?"سيارة: "+esc(expenseReviewerCarName(r.car_id)||r.car_id):"بدون سيارة")+'</div></div>'+badge(r.status==="recorded"?"تم الاعتماد":(r.status==="rejected"?"مرفوض":"بانتظار المراجعة"),r.status==="recorded"?"ok":(r.status==="rejected"?"danger":"warn"))+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>'+money(r.amount)+'</strong></div><div class="data-cell"><span>النوع</span><strong>'+esc(({supplies:"مستلزمات",operating:"مصروفات تشغيل",maintenance:"صيانة",other:"أخرى"})[r.expense_type]||r.expense_type)+'</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>'+dateText(String(r.created_at||"").slice(0,10))+'</strong></div><div class="data-cell"><span>الحالة</span><strong>'+esc(r.status)+'</strong></div></div><div class="card-actions">'+(r.status==="pending"?'<button class="btn btn-primary btn-small" data-action="record-request" data-id="'+esc(r.id)+'">موافقة وخصم من العهدة</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="'+esc(r.id)+'">رفض الطلب</button>':(r.status==="recorded"?badge("تمت إضافته للمصروفات","ok"):badge("تم رفض الطلب","warn")))+'</div></article>').join("");
+    const expenseCards=shownExpenses.map(x=>{
+      const canManageApproved=!!x.requestId;
+      const editCarOptions='<option value="">بدون ربط بسيارة</option>'+(expenseWorkspace.cars||[]).map(car=>'<option value="'+esc(car.id)+'"'+(String(x.carId||"")===String(car.id)?" selected":"")+'>'+esc([car.model||car.name,car.year,car.plateNumber||car.plate].filter(Boolean).join(" · "))+'</option>').join("");
+      const editor=canManageApproved
+        ? '<details class="section-gap"><summary>تعديل بيانات المصروف المعتمد</summary><form class="form-grid an-approved-expense-edit-form" data-expense-id="'+esc(x.id)+'"><label class="full">بيان المصروف<input name="description" maxlength="500" value="'+esc(x.description||"")+'" required></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" value="'+esc(x.amount)+'" required></label><label>التاريخ<input name="date" type="date" value="'+esc(String(x.date||today()).slice(0,10))+'" required></label><label>السيارة المرتبطة<select name="car_id">'+editCarOptions+'</select></label><label>طريقة الدفع<input name="payment_method" maxlength="80" value="'+esc(x.paymentMethod||"نقداً")+'" required></label><label>المستلم / المورد<input name="recipient" maxlength="160" value="'+esc(x.recipient||"")+'"></label><label class="full">ملاحظات<textarea name="notes" maxlength="1000" rows="2">'+esc(x.notes||"")+'</textarea></label><div class="full"><button class="btn btn-primary btn-small" type="submit">حفظ التعديلات</button></div></form></details><div class="card-actions"><button class="btn btn-danger btn-small" data-action="delete-approved-expense" data-id="'+esc(x.id)+'">حذف المصروف المعتمد</button></div>'
+        : "";
+      return '<article class="data-card"><div class="data-card-head"><div><strong>'+esc(x.description||"مصروف")+'</strong><div class="data-card-sub">'+dateText(x.date)+' · '+esc(x.category||"غير مصنف")+(x.carId?' · '+esc(expenseReviewerCarName(x.carId)):"")+'</div></div><strong>'+money(x.amount)+'</strong></div><div class="data-card-sub">'+esc(x.paymentMethod||"")+(x.recipient?' · المستلم: '+esc(x.recipient):"")+(x.createdBy?' · تسجيل AN':"")+'</div>'+editor+'</article>';
+    }).join("");
+    const requestCards=rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(r.description)+'</div><div class="data-card-sub">'+dateText(r.expense_date)+' · '+(r.car_id?"سيارة: "+esc(expenseReviewerCarName(r.car_id)||r.car_id):"بدون سيارة")+'</div></div>'+badge(r.status==="recorded"?"تم الاعتماد":(r.status==="rejected"?"مرفوض":(r.status==="voided"?"ملغي بعد الاعتماد":"بانتظار المراجعة")),r.status==="recorded"?"ok":(r.status==="rejected"?"danger":(r.status==="voided"?"neutral":"warn")))+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong>'+money(r.amount)+'</strong></div><div class="data-cell"><span>النوع</span><strong>'+esc(({supplies:"مستلزمات",operating:"مصروفات تشغيل",maintenance:"صيانة",other:"أخرى"})[r.expense_type]||r.expense_type)+'</strong></div><div class="data-cell"><span>تاريخ الإرسال</span><strong>'+dateText(String(r.created_at||"").slice(0,10))+'</strong></div><div class="data-cell"><span>الحالة</span><strong>'+esc(r.status)+'</strong></div></div><div class="card-actions">'+(r.status==="pending"?'<button class="btn btn-primary btn-small" data-action="record-request" data-id="'+esc(r.id)+'">موافقة وخصم من العهدة</button><button class="btn btn-danger btn-small" data-action="delete-request" data-id="'+esc(r.id)+'">رفض الطلب</button>':(r.status==="recorded"?badge("تمت إضافته للمصروفات","ok"):(r.status==="voided"?badge("تم إلغاء المصروف بعد الاعتماد","neutral"):badge("تم رفض الطلب","warn"))))+'</div></article>').join("");
     const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>{const positive=m.movement_type==="funding"||m.movement_type==="return";return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';}).join("");
     return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<div class="kpi-grid">'+kpi("رصيد العهدة",money(expenseWorkspace.custody_balance||0),"المتاح للصرف",(Number(expenseWorkspace.custody_balance||0)>0?"":"red"))+kpi("طلبات بانتظار المراجعة",pending,"طلبات AW","red")+kpi("إجمالي المصروفات",money(totalExpenses),expenses.length+" مصروف فعلي مسجل","")+'</div>'+
@@ -3940,6 +3947,19 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(action==="advances-tab"){expenseReviewerTab=expenseAction.dataset.tab==="advances"?"advances":"expenses";render();return;}
       if(action==="enable-an-notifications"){enablePhonePush();return;}
       if(action==="record-request"){expenseAction.disabled=true;try{await recordEmployeeRequestForManager(expenseAction.dataset.id);await Promise.all([loadRequests(),loadExpenseWorkspace()]);render();}finally{expenseAction.disabled=false;}return;}
+      if(action==="delete-approved-expense"){
+        if(!confirm("هل أنت متأكد من حذف المصروف المعتمد؟ سيتم إرجاع قيمته إلى العهدة، وإلغاء اعتماده مع الاحتفاظ بسجل المراجعة."))return;
+        expenseAction.disabled=true;
+        try{
+          const q=await db.rpc("expense_reviewer_delete_approved_expense",{p_expense_id:expenseAction.dataset.id});
+          if(q.error)throw q.error;
+          await Promise.all([loadRequests(),loadExpenseWorkspace()]);
+          render();
+          toast("تم حذف المصروف المعتمد وإرجاع قيمته إلى العهدة.","success");
+        }catch(error){toast("تعذر حذف المصروف: "+(error.message||"خطأ غير معروف"),"error");}
+        finally{expenseAction.disabled=false;}
+        return;
+      }
       if(action==="delete-request"){await deleteRequest(expenseAction.dataset.id);return;}
       if(action==="refresh-requests"){await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances()]);render();toast("تم تحديث بيانات المصروفات والسلف.","success");return;}
     }
@@ -4059,11 +4079,26 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("mainContent").addEventListener("submit",async(event)=>{
     if(role!=="expense_reviewer")return;
     const form=event.target;
-    if(form.id!=="expenseCustodyForm"&&form.id!=="anActualExpenseForm"&&form.id!=="employeeAdvanceForm")return;
+    const isApprovedExpenseEdit=form.classList.contains("an-approved-expense-edit-form");
+    if(form.id!=="expenseCustodyForm"&&form.id!=="anActualExpenseForm"&&form.id!=="employeeAdvanceForm"&&!isApprovedExpenseEdit)return;
     event.preventDefault();
     const button=form.querySelector("button[type=submit]");if(button)button.disabled=true;
     try{
-      if(form.id==="expenseCustodyForm"){
+      if(isApprovedExpenseEdit){
+        const q=await db.rpc("expense_reviewer_update_approved_expense",{
+          p_expense_id:form.dataset.expenseId,
+          p_description:form.elements.description.value.trim(),
+          p_amount:num(form.elements.amount.value),
+          p_date:form.elements.date.value||today(),
+          p_car_id:form.elements.car_id.value||null,
+          p_payment_method:form.elements.payment_method.value.trim(),
+          p_recipient:form.elements.recipient.value.trim(),
+          p_notes:form.elements.notes.value.trim()
+        });
+        if(q.error)throw q.error;
+        toast("تم تعديل المصروف المعتمد وتسوية فرق المبلغ في العهدة.","success");
+        await Promise.all([loadRequests(),loadExpenseWorkspace()]);render();return;
+      }else if(form.id==="expenseCustodyForm"){
         const q=await db.rpc("expense_reviewer_add_custody_funds",{p_amount:num(form.elements.amount.value),p_description:form.elements.description.value.trim(),p_date:form.elements.date.value||today()});
         if(q.error)throw q.error;
         toast("تمت إضافة مبلغ العهدة بنجاح.","success");
