@@ -3556,7 +3556,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if (result.error) throw result.error;
       $("expenseRequestForm").reset();
       $("requestDate").value = today();
-      renderExpenseCarOptions();
+      $("requestCar").value = "";
       feedback.textContent = "تم إرسال المصروف إلى AN للمراجعة، ولن يدخل الحسابات قبل الموافقة.";
       toast("تم إرسال طلب المصروف للمراجعة.","success");
     } catch (error) {
