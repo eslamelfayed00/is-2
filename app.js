@@ -264,6 +264,10 @@
   let employeeAdvances = [];
   let expenseCustodyCounts = [];
   let expenseCustodyCountFrequency = "daily";
+  let expenseCustodyCloseMonth = "";
+  let expenseCustodyMonthlyClosing = null;
+  let expenseCustodyPreviousMonthlyClosing = null;
+  let adminCustodyMonthlyClosures = [];
   let expenseReviewerTab = "expenses";
   let expenseFilters={from:"",to:"",category:"",employee:""};
   let expenseReportMode="daily";
@@ -589,6 +593,7 @@
         await loadFinancialOperations();
         await loadRequests();
         await loadAdminCustodyWorkspace();
+        await loadAdminCustodyMonthlyClosures();
         try { await loadStaff(); } catch (staffError) { staffRows=[]; console.warn("staff dashboard unavailable",staffError.message); }
         $("bootScreen").hidden = true;
         $("employeeShell").hidden = true;
@@ -601,7 +606,7 @@
         initCoreRealtime();
       } else if (role === "expense_reviewer" && String(session.user.email||"").toLowerCase() === "an01028111@gmail.com") {
         configureNavigationForRole("expense_reviewer");
-        await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts()]);
+        await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts(),loadExpenseMonthlyCustodyClosing()]);
         $("bootScreen").hidden = true;
         $("employeeShell").hidden = true;
         $("appShell").hidden = false;
@@ -1241,6 +1246,28 @@
     if(result.error)throw result.error;
     expenseCustodyCounts=Array.isArray(result.data)?result.data:[];
   }
+  function previousCairoMonthKey(key) {
+    const parts=String(key||cairoMonthKey()).split("-");
+    const date=new Date(Number(parts[0]),Number(parts[1])-2,1);
+    return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
+  }
+  async function loadExpenseMonthlyCustodyClosing() {
+    if(!expenseCustodyCloseMonth)expenseCustodyCloseMonth=previousCairoMonthKey(cairoMonthKey());
+    const currentDate=expenseCustodyCloseMonth+"-01";
+    const previousDate=previousCairoMonthKey(expenseCustodyCloseMonth)+"-01";
+    const results=await Promise.all([
+      db.rpc("expense_reviewer_get_monthly_custody_closing",{p_month:currentDate}),
+      db.rpc("expense_reviewer_get_monthly_custody_closing",{p_month:previousDate})
+    ]);
+    for(const result of results)if(result.error)throw result.error;
+    expenseCustodyMonthlyClosing=results[0].data||null;
+    expenseCustodyPreviousMonthlyClosing=results[1].data||null;
+  }
+  async function loadAdminCustodyMonthlyClosures() {
+    const result=await db.rpc("admin_list_expense_custody_monthly_closures");
+    if(result.error)throw result.error;
+    adminCustodyMonthlyClosures=Array.isArray(result.data)?result.data:[];
+  }
   function expenseReviewerCarName(carId) {
     const car=(expenseWorkspace.cars||[]).find(x=>String(x.id)===String(carId||""));
     return car?[car.model||car.name,car.year,car.plateNumber||car.plate].filter(Boolean).join(" · "):"";
@@ -1251,7 +1278,7 @@
     const refresh=()=>{
       clearTimeout(timer);
       timer=setTimeout(async()=>{
-        try{await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts()]);renderRealtimeSafe();}
+        try{await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts(),loadExpenseMonthlyCustodyClosing()]);renderRealtimeSafe();}
         catch(error){console.warn("expense reviewer realtime refresh failed",error.message);}
       },250);
     };
@@ -2507,6 +2534,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function renderAdminCustodyPanel() {
+    const closures=(adminCustodyMonthlyClosures||[]).slice(0,12);
+    const closureRows=closures.map(row=>{
+      const label=row.status==="closed"?"مغلق ومعتمد":(row.status==="prepared"?"ينتظر اعتمادك":"أعيد فتحه");
+      const action=row.status==="prepared"
+        ? '<button class="btn btn-primary btn-small" data-action="approve-custody-month-close" data-month="'+esc(String(row.month_start).slice(0,7))+'">اعتماد التقفيل</button>'
+        : (row.status==="closed"?'<button class="btn btn-outline btn-small" data-action="reopen-custody-month-close" data-month="'+esc(String(row.month_start).slice(0,7))+'">إعادة فتح بمبرر</button>':"");
+      return '<article class="data-card"><div class="data-card-head"><strong>'+esc(String(row.month_start).slice(0,7))+'</strong><strong>'+esc(label)+'</strong></div><div class="data-card-grid"><div class="data-cell"><span>الرصيد المحاسبي</span><strong>'+money(row.book_balance)+'</strong></div><div class="data-cell"><span>الرصيد الفعلي</span><strong>'+money(row.actual_balance)+'</strong></div><div class="data-cell"><span>الفرق</span><strong class="'+(Number(row.difference)<0?"negative":(Number(row.difference)>0?"positive":""))+'">'+(Number(row.difference)>0?"+":"")+money(row.difference)+'</strong></div></div><div class="card-actions">'+action+'</div></article>';
+    }).join("");
     const rows=(adminCustodyWorkspace.custody_movements||[]).slice(0,12);
     const movementRows=rows.map(m=>{
       const positive=m.movement_type==="funding"||m.movement_type==="return";
@@ -2515,7 +2550,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     }).join("");
     return '<section class="panel section-gap"><div class="section-title-row"><div><h3>عهدة المصروفات — AN</h3><p class="panel-note">إدارة العهدة من حساب المدير. تسليم المبلغ يقلل الخزينة، واسترداده يزيدها، والمصروف الفعلي يُخصم من رصيد العهدة فقط.</p></div><strong>'+money(adminCustodyWorkspace.custody_balance||0)+'</strong></div>'+
       '<form id="adminCustodyForm" class="form-grid"><label>نوع الحركة<select name="operation" required><option value="funding">زيادة / تسليم مبلغ للعهدة</option><option value="return">استرداد مبلغ من العهدة إلى الخزنة</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان<input name="description" maxlength="300" required placeholder="مثال: تغذية عهدة AN لمصروفات الشهر"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ حركة العهدة</button></div></form>'+
-      '<div class="summary-list section-gap">'+(movementRows||'<p class="muted">لا توجد حركات عهدة مسجلة.</p>')+'</div></section>';
+      '<div class="summary-list section-gap">'+(movementRows||'<p class="muted">لا توجد حركات عهدة مسجلة.</p>')+'</div></section>'+
+      '<section class="panel section-gap"><div class="section-title-row"><div><h3>اعتماد التقفيل الشهري لعهدة AN</h3><p class="panel-note">عبده يجهز التقفيل، وأنت تعتمد الإغلاق النهائي. الشهر المغلق لا يُفتح إلا بصلاحيتك مع تسجيل مبرر.</p></div></div>'+
+      (closureRows?'<div class="data-list">'+closureRows+'</div>':empty("لا توجد تقفيلات شهرية مجهزة حتى الآن."))+'</section>';
   }
 
   function renderCarsManagement() {
@@ -2592,6 +2629,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function renderEmployeeAdvances() {
+    if(expenseReviewerTab==="monthlyClosing")return renderExpenseCustodyMonthlyClosing();
     const rows=(employeeAdvances||[]);
     const totalAmount=rows.reduce((sum,row)=>sum+amount(row.amount),0);
     const employeeTotals=new Map();
@@ -2607,7 +2645,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const details=[row.reason?'<div class="data-cell"><span>السبب / البيان</span><strong>'+esc(row.reason)+'</strong></div>':'','<div class="data-cell"><span>تاريخ التسجيل</span><strong>'+dateText(row.advance_date)+'</strong></div>'].filter(Boolean).join("");
       return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(row.employee_name)+'</div><div class="data-card-sub">'+dateText(row.advance_date)+'</div></div>'+badge("سلفة مسجلة","warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>قيمة السلفة</span><strong>'+money(row.amount)+'</strong></div></div><details class="section-gap"><summary class="btn btn-outline btn-small" style="display:inline-flex;cursor:pointer">عرض تفاصيل الحركة</summary><div class="data-card-grid section-gap">'+details+'</div></details></article>';
     }).join("");
-    return '<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button></div>'+
+    return '<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="monthlyClosing">التقفيل الشهري</button></div>'+
       heading("سلف الموظفين","سجل مستقل يديره عبده فقط. تُخصم قيمة السلفة من العهدة عند تسجيلها، دون تسجيلها كمصروف في حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<div class="kpi-grid">'+kpi("إجمالي المبالغ المصروفة كسلف",money(totalAmount),"إجمالي كل حركات السلف المسجلة",totalAmount>0?"red":"green")+kpi("عدد حركات السلف",rows.length,"كل سلفة مسجلة تُحسب كحركة","")+kpi("عدد الموظفين",employeeTotals.size,"موظفون لديهم سلف مسجلة","")+'</div>'+
       '<section class="panel section-gap"><h3>إجمالي السلف لكل موظف</h3>'+(employeeCards?'<div class="data-list">'+employeeCards+'</div>':empty("لا توجد سلف مسجلة حتى الآن."))+'</section>'+
@@ -2616,6 +2654,68 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
 
+  function renderExpenseCustodyMonthlyClosing() {
+    const data=expenseCustodyMonthlyClosing;
+    const previous=expenseCustodyPreviousMonthlyClosing;
+    if(!data)return heading("التقفيل الشهري للعهدة","جارٍ تحميل بيانات الشهر المحدد...");
+    const closure=data.closure&&data.closure.id?data.closure:null;
+    const status=closure?closure.status:"open";
+    const statusText=status==="closed"?"مغلق ومعتمد":(status==="prepared"?"مجهز وينتظر اعتماد صاحب المعرض":(status==="reopened"?"أعيد فتحه بموافقة صاحب المعرض":"لم يتم تجهيز التقفيل"));
+    const pending=Array.isArray(data.pending_requests)?data.pending_requests:[];
+    const movementRows=(data.movements||[]).map(row=>{
+      const positive=row.movement_type==="funding"||row.movement_type==="return";
+      const label=row.movement_type==="funding"?"تمويل العهدة":(row.movement_type==="return"?"مبالغ مرتجعة":"مصروف / سلفة");
+      return '<div class="summary-line"><span>'+dateText(row.movement_date)+' · '+esc(label)+'<small class="sub-line">'+esc(row.description||"")+'</small></span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(row.amount)+'</strong></div>';
+    }).join("");
+    const expenseRows=(data.expenses||[]).map(row=>'<div class="summary-line"><span>'+dateText(row.date)+' · '+esc(row.description||row.category||"مصروف")+'<small class="sub-line">'+esc(row.category||"غير مصنف")+'</small></span><strong>'+money(row.amount)+'</strong></div>').join("");
+    const advanceRows=(data.advances||[]).map(row=>'<div class="summary-line"><span>'+dateText(row.advance_date)+' · '+esc(row.employee_name)+'<small class="sub-line">'+esc(row.reason||"سلفة موظف")+'</small></span><strong>'+money(row.amount)+'</strong></div>').join("");
+    const previousExpense=Number(previous&&previous.expenses_total||0);
+    const expenseDelta=Number(data.expenses_total||0)-previousExpense;
+    const canPrepare=status!=="closed";
+    return '<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="monthlyClosing">التقفيل الشهري</button></div>'+
+      heading("التقفيل الشهري للعهدة والمصروفات","عبده يجهز التقفيل، وصاحب المعرض يراجعه ويعتمده نهائيًا. هذا القسم مستقل عن تقفيل حسابات المعرض.")+
+      '<section class="panel section-gap"><div class="form-grid"><label>الشهر المطلوب<input id="custodyCloseMonth" type="month" value="'+esc(expenseCustodyCloseMonth)+'" max="'+esc(previousCairoMonthKey(cairoMonthKey()))+'"></label><div class="full"><button class="btn btn-primary btn-small" data-action="load-custody-month-close" type="button">عرض الشهر</button></div></div><div class="summary-line section-gap"><span>حالة التقفيل</span><strong>'+esc(statusText)+'</strong></div></section>'+
+      '<section class="panel section-gap"><h3>ملخص الشهر</h3><div class="kpi-grid">'+
+      kpi("رصيد بداية الشهر",money(data.opening_balance),"الرصيد المرحّل من الحركات السابقة","")+
+      kpi("إجمالي تمويل العهدة",money(data.funding_total),"المبالغ المسلّمة لعبده","")+
+      kpi("إجمالي المصروفات",money(data.expenses_total),"المصروفات التشغيلية الفعلية","")+
+      kpi("إجمالي السلف",money(data.advances_total),"منفصلة عن المصروفات التشغيلية","")+
+      kpi("المبالغ المرتجعة",money(data.returns_total),"مرتجعات وتسويات العهدة","")+
+      kpi("الرصيد المحاسبي الختامي",money(data.book_balance),"قبل مقارنة الجرد الفعلي","")+
+      '</div><div class="summary-list section-gap"><div class="summary-line"><span>مصروفات الشهر السابق</span><strong>'+money(previousExpense)+'</strong></div><div class="summary-line"><span>الفرق عن الشهر السابق</span><strong class="'+(expenseDelta>0?"negative":(expenseDelta<0?"positive":""))+'">'+(expenseDelta>0?"+":"")+money(expenseDelta)+'</strong></div></div></section>'+
+      '<section class="panel section-gap"><h3>مراجعة الطلبات المعلقة</h3><p class="muted">لا يمكن تجهيز التقفيل بوجود طلبات معلقة في الشهر. راجعها واعتمدها أو ارفضها أولًا حتى لا تُرحّل التزامات غير محسومة.</p>'+
+      (pending.length?'<div class="data-list">'+pending.map(row=>'<article class="data-card"><div class="data-card-head"><strong>'+esc(row.description||"طلب مصروف")+'</strong><strong>'+money(row.amount)+'</strong></div><div class="data-card-sub">'+dateText(row.expense_date)+'</div></article>').join("")+'</div>':empty("لا توجد طلبات معلقة في هذا الشهر."))+'</section>'+
+      '<section class="panel section-gap"><h3>مراجعة الجرد والفرق</h3><p class="muted">أدخل الرصيد الفعلي الموجود بعد الجرد. الفرق يظهر بشكل مستقل ولا يتم تسويته أو إضافته تلقائيًا إلى الحركات.</p>'+
+      '<div class="form-grid"><label>الرصيد الفعلي بعد الجرد (ج.م)<input id="custodyCloseActual" type="number" min="0" max="1000000000" step="0.01" value="'+(closure?esc(closure.actual_balance):"")+'" '+(status==="closed"?"disabled":"")+'></label><label class="full">ملاحظات التقفيل<textarea id="custodyCloseNotes" rows="3" maxlength="2000" '+(status==="closed"?"disabled":"")+'>'+esc(closure&&closure.notes||"")+'</textarea></label></div>'+
+      (closure?'<div class="summary-list section-gap"><div class="summary-line"><span>الفرق بين الرصيد الفعلي والمحاسبي</span><strong class="'+(Number(closure.difference)<0?"negative":(Number(closure.difference)>0?"positive":""))+'">'+(Number(closure.difference)>0?"+":"")+money(closure.difference)+'</strong></div></div>':"")+
+      (canPrepare?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="prepare-custody-month-close" type="button">تجهيز التقفيل وإرساله للاعتماد</button><button class="btn btn-outline btn-small" data-action="export-custody-month-close" type="button">تصدير Excel</button><button class="btn btn-outline btn-small" data-action="print-custody-month-close" type="button">طباعة / PDF</button></div>':'<div class="card-actions section-gap"><button class="btn btn-outline btn-small" data-action="export-custody-month-close" type="button">تصدير Excel</button><button class="btn btn-outline btn-small" data-action="print-custody-month-close" type="button">طباعة / PDF</button></div>')+
+      '</section>'+
+      '<section class="panel section-gap"><h3>تفاصيل الحركات</h3><h4>التمويلات والمصروفات والمرتجعات</h4><div class="summary-list">'+(movementRows||'<p class="muted">لا توجد حركات في هذا الشهر.</p>')+'</div><h4 class="section-gap">تفاصيل المصروفات</h4><div class="summary-list">'+(expenseRows||'<p class="muted">لا توجد مصروفات مسجلة.</p>')+'</div><h4 class="section-gap">تفاصيل السلف</h4><div class="summary-list">'+(advanceRows||'<p class="muted">لا توجد سلف مسجلة.</p>')+'</div></section>';
+  }
+  function downloadCustodyMonthlyCloseExcel() {
+    if(!expenseCustodyMonthlyClosing)return;
+    const d=expenseCustodyMonthlyClosing,rows=[
+      ["البند","القيمة بالجنيه"],
+      ["رصيد بداية الشهر",d.opening_balance],["تمويل العهدة",d.funding_total],
+      ["المصروفات",d.expenses_total],["السلف",d.advances_total],
+      ["المبالغ المرتجعة",d.returns_total],["الرصيد المحاسبي الختامي",d.book_balance],
+      ["الرصيد الفعلي",d.closure&&d.closure.actual_balance],
+      ["الفرق",d.closure&&d.closure.difference]
+    ];
+    const safe=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+    const csv="\uFEFF"+rows.map(row=>row.map(safe).join(",")).join("\r\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="IS-Motors-custody-close-"+expenseCustodyCloseMonth+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  }
+  function printCustodyMonthlyClose() {
+    if(!expenseCustodyMonthlyClosing)return;
+    const d=expenseCustodyMonthlyClosing,c=d.closure||{};
+    const w=window.open("","_blank");
+    if(!w){toast("اسمح بالنوافذ المنبثقة لطباعة التقرير.","error");return;}
+    const rows=[["رصيد بداية الشهر",d.opening_balance],["تمويل العهدة",d.funding_total],["المصروفات",d.expenses_total],["السلف",d.advances_total],["المبالغ المرتجعة",d.returns_total],["الرصيد المحاسبي الختامي",d.book_balance],["الرصيد الفعلي",c.actual_balance],["الفرق",c.difference]];
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقفيل عهدة '+esc(expenseCustodyCloseMonth)+'</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#222}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{border:1px solid #bbb;padding:10px;text-align:right}</style><h2>I.S Motors — تقفيل عهدة المصروفات</h2><p>الشهر: '+esc(expenseCustodyCloseMonth)+' · الحالة: '+esc(c.status||"غير معتمد")+'</p><table><thead><tr><th>البند</th><th>القيمة (ج.م)</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(row[0])+'</td><td>'+esc(row[1]==null?"—":row[1])+'</td></tr>').join("")+'</tbody></table><p>ملاحظات: '+esc(c.notes||"—")+'</p></html>');
+    w.document.close();w.focus();w.print();
+  }
   function expenseEmployeeLabel(item){const v=String(item.submittedBy||item.submitted_by||item.employeeName||item.createdBy||"عبده (AN)");return v.length>28?"موظف · "+v.slice(0,8):v;}
   function expenseReportRows(){const rows=(expenseWorkspace.expenses||[]).slice();return expenseReportMode==="monthly"?rows.filter(x=>String(x.date||"").slice(0,7)===expenseReportValue):rows.filter(x=>String(x.date||"").slice(0,10)===expenseReportValue);}
   function downloadExpenseReportExcel(){
@@ -2629,6 +2729,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   function expenseEmployeeOptions(expenses,selected){const values=[...new Set(expenses.map(expenseEmployeeLabel))].sort();return '<option value="">كل الموظفين</option>'+values.map(v=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join("");}
 
   function renderRequests() {
+    if(role==="expense_reviewer"&&expenseReviewerTab==="monthlyClosing")return renderExpenseCustodyMonthlyClosing();
     if(role==="expense_reviewer"&&expenseReviewerTab==="advances")return renderEmployeeAdvances();
     const q=($("globalSearch").value||"").trim().toLowerCase();
     const allRequests=requests.slice();
@@ -2658,7 +2759,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const pendingRequestCards=rows.filter(r=>r.status==="pending").map(requestCard).join("");
     const requestHistoryCards=rows.filter(r=>r.status!=="pending").map(requestCard).join("");
     const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>{const positive=m.movement_type==="funding"||m.movement_type==="return";return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';}).join("");
-    return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
+    return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="monthlyClosing">التقفيل الشهري</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<section class="panel section-gap"><h3>ملخص مسؤول العهدة</h3><div class="kpi-grid">'+kpi("رصيد العهدة الحالي",money(custodyBalance),"المتاح للصرف",custodyBalance>0?"":"red")+kpi("إجمالي المصروفات اليوم",money(todayExpenseTotal),todayExpenseRows.length+" حركة اليوم","")+kpi("الطلبات المعلقة",pending,"طلبات تحتاج مراجعة","red")+kpi("إجمالي السلف",money(advancesTotal),"إجمالي السلف المسجلة","")+'</div></section>'+
       (custodyBalance<=expenseCustodyAlertLimit?'<section class="panel section-gap" style="border:1px solid #d97706;background:rgba(217,119,6,.10)"><strong>تنبيه انخفاض رصيد العهدة</strong><p>رصيد العهدة الحالي '+money(custodyBalance)+' وصل إلى حد التنبيه ('+money(expenseCustodyAlertLimit)+') أو أقل.</p></section>':"")+
       '<section class="panel section-gap"><h3>حد تنبيه انخفاض العهدة</h3><div class="form-grid"><label>حد التنبيه بالجنيه<input id="expenseCustodyAlertLimit" type="number" min="0" step="100" value="'+esc(expenseCustodyAlertLimit)+'"></label><div class="full"><button class="btn btn-outline btn-small" type="button" data-action="save-custody-alert-limit">حفظ حد التنبيه</button></div></div><p class="muted">الحد محفوظ على هذا المتصفح.</p></section>'+
@@ -3997,7 +4098,34 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const expenseAction=event.target.closest("[data-action]");
     if(expenseAction&&role==="expense_reviewer"){
       const action=expenseAction.dataset.action;
-      if(action==="advances-tab"){expenseReviewerTab=expenseAction.dataset.tab==="advances"?"advances":"expenses";render();return;}
+      if(action==="advances-tab"){expenseReviewerTab=expenseAction.dataset.tab==="advances"?"advances":(expenseAction.dataset.tab==="monthlyClosing"?"monthlyClosing":"expenses");render();return;}
+      if(action==="load-custody-month-close"){
+        const selected=$("custodyCloseMonth").value;
+        if(!/^\d{4}-\d{2}$/.test(selected)){toast("اختر شهرًا صحيحًا.","error");return;}
+        expenseCustodyCloseMonth=selected;
+        expenseAction.disabled=true;
+        try{await loadExpenseMonthlyCustodyClosing();render();}
+        catch(error){toast("تعذر تحميل التقفيل: "+(error.message||"خطأ غير معروف"),"error");}
+        finally{expenseAction.disabled=false;}
+        return;
+      }
+      if(action==="prepare-custody-month-close"){
+        const actual=Number($("custodyCloseActual").value);
+        const notes=String($("custodyCloseNotes").value||"").trim();
+        if(!Number.isFinite(actual)||actual<0||actual>1000000000){toast("أدخل الرصيد الفعلي بعد الجرد بشكل صحيح.","error");return;}
+        if(!confirm("سيتم إرسال تقفيل شهر "+expenseCustodyCloseMonth+" لصاحب المعرض للمراجعة والاعتماد. لن يُقفل الشهر إلا بعد موافقته. هل تريد المتابعة؟"))return;
+        expenseAction.disabled=true;
+        try{
+          const result=await db.rpc("expense_reviewer_prepare_monthly_custody_close",{p_month:expenseCustodyCloseMonth+"-01",p_actual_balance:actual,p_notes:notes});
+          if(result.error)throw result.error;
+          await loadExpenseMonthlyCustodyClosing();render();
+          toast("تم تجهيز التقفيل وإرساله لصاحب المعرض للاعتماد.","success");
+        }catch(error){toast("تعذر تجهيز التقفيل: "+(error.message||"خطأ غير معروف"),"error");}
+        finally{expenseAction.disabled=false;}
+        return;
+      }
+      if(action==="export-custody-month-close"){downloadCustodyMonthlyCloseExcel();return;}
+      if(action==="print-custody-month-close"){printCustodyMonthlyClose();return;}
       if(action==="enable-an-notifications"){enablePhonePush();return;}
       if(action==="apply-expense-filters"){expenseFilters={from:$("expenseFilterFrom").value,to:$("expenseFilterTo").value,category:$("expenseFilterCategory").value,employee:$("expenseFilterEmployee").value};render();return;}
       if(action==="clear-expense-filters"){expenseFilters={from:"",to:"",category:"",employee:""};render();return;}
@@ -4020,7 +4148,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         return;
       }
       if(action==="delete-request"){await deleteRequest(expenseAction.dataset.id);return;}
-      if(action==="refresh-requests"){await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts()]);render();toast("تم تحديث بيانات المصروفات والسلف والجرد.","success");return;}
+      if(action==="refresh-requests"){await Promise.all([loadRequests(),loadExpenseWorkspace(),loadEmployeeAdvances(),loadExpenseCustodyCounts(),loadExpenseMonthlyCustodyClosing()]);render();toast("تم تحديث بيانات المصروفات والسلف والجرد والتقفيل الشهري.","success");return;}
     }
     const debtTab=event.target.closest("[data-debt-tab]");
     if(debtTab){debtSectionTab=debtTab.dataset.debtTab==="debts"?"debts":"installments";render();return;}
@@ -4347,6 +4475,36 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const btn=event.target.closest("[data-action]");
     if(!btn)return;
     const action=btn.dataset.action;
+    if(role==="admin"&&action==="approve-custody-month-close"){
+      const month=String(btn.dataset.month||"");
+      if(!/^\d{4}-\d{2}$/.test(month))return;
+      if(!confirm("اعتماد وإغلاق عهدة شهر "+month+"؟ بعد الاعتماد لن يمكن تعديل حركات هذا الشهر إلا بعد إعادة فتحه بمبرر."))return;
+      btn.disabled=true;
+      try{
+        const result=await db.rpc("admin_approve_expense_custody_month_close",{p_month:month+"-01"});
+        if(result.error)throw result.error;
+        await Promise.all([loadAdminCustodyMonthlyClosures(),loadAdminCustodyWorkspace()]);
+        render();toast("تم اعتماد وإغلاق عهدة شهر "+month+".","success");
+      }catch(error){toast("تعذر اعتماد التقفيل: "+(error.message||"خطأ غير معروف"),"error");}
+      finally{btn.disabled=false;}
+      return;
+    }
+    if(role==="admin"&&action==="reopen-custody-month-close"){
+      const month=String(btn.dataset.month||"");
+      if(!/^\d{4}-\d{2}$/.test(month))return;
+      const reason=prompt("اكتب مبرر إعادة فتح عهدة شهر "+month+" (8 أحرف على الأقل):");
+      if(reason===null)return;
+      if(reason.trim().length<8){toast("اكتب مبررًا واضحًا لا يقل عن 8 أحرف.","error");return;}
+      if(!confirm("سيُعاد فتح الشهر للتعديل، وسيتم تسجيل اسمك ووقت العملية والمبرر في سجل المراجعة. هل تريد المتابعة؟"))return;
+      btn.disabled=true;
+      try{
+        const result=await db.rpc("admin_reopen_expense_custody_month",{p_month:month+"-01",p_reason:reason.trim()});
+        if(result.error)throw result.error;
+        await loadAdminCustodyMonthlyClosures();render();toast("تمت إعادة فتح الشهر مع حفظ المبرر في سجل المراجعة.","success");
+      }catch(error){toast("تعذر إعادة فتح الشهر: "+(error.message||"خطأ غير معروف"),"error");}
+      finally{btn.disabled=false;}
+      return;
+    }
     if(role==="employee_manager"){
       try{
         if(action==="refresh-hr"){await loadHrData();render();toast("تم تحديث بيانات الموارد البشرية.","success");return;}
