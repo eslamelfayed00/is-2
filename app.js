@@ -3019,7 +3019,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         state.cars.filter(isSoldCar).map(x=>String(x.saleDate||x.date||"").slice(0,4)),
         state.expenses.map(x=>String(x.date||"").slice(0,4)),
         state.capital.map(x=>String(x.date||"").slice(0,4)),
-        state.debts.map(x=>String(x.dueDate||x.date||"").slice(0,4)))
+        state.debts.map(x=>String(x.dueDate||x.date||"").slice(0,4)),(state.rentalExpenses||[]).map(x=>String(x.date||"").slice(0,4)),(financialTransactions||[]).filter(x=>x.source_type==="rental_income").map(x=>String(x.transaction_date||"").slice(0,4)))
         .filter(x=>/^\d{4}$/.test(x))
     )).sort((a,b)=>b.localeCompare(a));
     const currentYear = String(new Date().getFullYear());
@@ -3043,6 +3043,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const cost = sold.reduce((s,c)=>s+amount(c.purchasePrice)+amount(c.prepCost),0);
     const gross = revenue-cost;
     const expenseTotal = operatingExpenseTotal(expenses);
+    const rentalIncome=(financialTransactions||[]).filter(tx=>tx.source_type==="rental_income"&&tx.direction==="inflow"&&!tx.reversal_of&&inPeriod(tx.transaction_date)).reduce((sum,tx)=>sum+amount(tx.amount),0);
+    const rentalExpenses=(state.rentalExpenses||[]).filter(x=>inPeriod(x.date));
+    const rentalExpenseTotal=rentalExpenses.reduce((sum,x)=>sum+amount(x.amount),0);
+    const rentalNet=rentalIncome-rentalExpenseTotal;
+    const rentalAssets=(state.rentalCars||[]).reduce((sum,x)=>sum+amount(x.purchaseCost),0);
     const carRemainingTotal = sold.reduce((s,c)=>s+carRemaining(c),0);
     const debtRemainingTotal = debts.filter(d=>String(d.nature||"").includes("لنا")).reduce((s,d)=>s+debtRemaining(d),0);
     const capitalIn = capital.reduce((s,c)=>s+amount(c.deposited),0);
@@ -3123,7 +3128,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<p class="panel-note section-gap">الحالة معروضة كما هي محفوظة في قاعدة البيانات. لا يتم إقفال فترة أو تعديل لقطة مالية تلقائياً من هذه الصفحة.</p>' +
       '<div class="summary-list"><div class="summary-line"><span>تقفيل شهري محفوظ</span><strong>' + Object.values((state.closings&&state.closings.months)||{}).filter(Boolean).length + '</strong></div>' +
       '<div class="summary-line"><span>تقفيل نصف سنوي محفوظ</span><strong>' + Object.values((state.closings&&state.closings.halves)||{}).filter(Boolean).length + '</strong></div>' +
-      '<div class="summary-line"><span>تقفيل سنوي محفوظ</span><strong>' + Object.values((state.closings&&state.closings.annual)||{}).filter(Boolean).length + '</strong></div></div></section></div>'+comparisonPanel+expenseAnalysis;
+      '<div class="summary-line"><span>تقفيل سنوي محفوظ</span><strong>' + Object.values((state.closings&&state.closings.annual)||{}).filter(Boolean).length + '</strong></div></div></section></div><section class="panel section-gap"><h3>نشاط تأجير السيارات — تقرير مستقل</h3><div class="summary-list"><div class="summary-line"><span>إجمالي أصول سيارات التأجير المسجلة</span><strong>'+money(rentalAssets)+'</strong></div><div class="summary-line"><span>إيرادات الإيجار المحصلة خلال الفترة</span><strong class="positive">'+money(rentalIncome)+'</strong></div><div class="summary-line"><span>مصروفات وصيانة التأجير خلال الفترة</span><strong class="negative">'+money(rentalExpenseTotal)+'</strong></div><div class="summary-line"><span>صافي نتيجة نشاط التأجير خلال الفترة</span><strong class="'+(rentalNet>=0?'positive':'negative')+'">'+money(rentalNet)+'</strong></div></div><p class="panel-note">هذا كشف مستقل لنشاط التأجير، ولا يخلط إيراداته أو مصروفاته مع أرباح بيع السيارات. أصول التأجير معروضة بقيمة الشراء المسجلة دون احتساب إهلاك.</p></section>'+comparisonPanel+expenseAnalysis;
   }
 
 
