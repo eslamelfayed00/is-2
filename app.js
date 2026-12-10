@@ -2482,7 +2482,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       remaining:ownerSettlementRows.reduce((sum,row)=>sum+row.balance,0)
     };
     const ownerSettlementPanel=
-      '<section class="panel section-gap"><div class="section-title-row"><div><h3>مستحقات ملاك سيارات التأجير</h3><p class="panel-note">حساب مستقل تمامًا عن مصروفات التشغيل؛ صرف مستحق المالك يخفض الخزنة والالتزام فقط.</p></div><button class="btn btn-primary btn-small" data-view="rentalOwners">فتح شاشة مستحقات الملاك</button></div><div class="kpi-grid">' +
+      '<section class="panel section-gap"><div class="section-title-row"><div><h3>مستحقات ملاك سيارات التأجير</h3><p class="panel-note">حساب مستقل تمامًا عن مصروفات التشغيل؛ صرف مستحق المالك يخفض الخزنة والالتزام فقط.</p></div><button class="btn btn-primary btn-small" data-action="open-rental-owners">فتح شاشة مستحقات الملاك</button></div><div class="kpi-grid">' +
       kpi("إيجارات محصلة لسيارات العملاء",money(ownerSettlementTotals.collected),"إجمالي التحصيل المسجل","blue") +
       kpi("عمولة المعرض",money(ownerSettlementTotals.commission),"إيراد المعرض من التأجير","green") +
       kpi("تم صرفه للملاك",money(ownerSettlementTotals.paid),"تسويات من الخزنة / البنك","red") +
@@ -4210,6 +4210,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     renderNotificationPanel();
   });
   $("mainContent").addEventListener("click",async(event)=>{
+    if(event.target.closest('[data-action="open-rental-owners"]')){currentView="rentalOwners";render();return;}
     const expenseAction=event.target.closest("[data-action]");
     if(expenseAction&&role==="expense_reviewer"){
       const action=expenseAction.dataset.action;
