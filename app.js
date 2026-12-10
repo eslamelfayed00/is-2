@@ -2474,6 +2474,20 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const recent = (state.cars || []).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,4);
     const topExpenses = (state.expenses || []).slice().sort((a,b)=>amount(b.amount)-amount(a.amount)).slice(0,5);
     const waitingRequests = requests.filter(r=>r.status==="pending").length;
+    const ownerSettlementRows=rentalOwnerBalances();
+    const ownerSettlementTotals={
+      collected:ownerSettlementRows.reduce((sum,row)=>sum+row.gross,0),
+      commission:ownerSettlementRows.reduce((sum,row)=>sum+row.commission,0),
+      paid:ownerSettlementRows.reduce((sum,row)=>sum+row.paid,0),
+      remaining:ownerSettlementRows.reduce((sum,row)=>sum+row.balance,0)
+    };
+    const ownerSettlementPanel=
+      '<section class="panel section-gap"><div class="section-title-row"><div><h3>مستحقات ملاك سيارات التأجير</h3><p class="panel-note">حساب مستقل تمامًا عن مصروفات التشغيل؛ صرف مستحق المالك يخفض الخزنة والالتزام فقط.</p></div><button class="btn btn-primary btn-small" data-view="rentalOwners">فتح شاشة مستحقات الملاك</button></div><div class="kpi-grid">' +
+      kpi("إيجارات محصلة لسيارات العملاء",money(ownerSettlementTotals.collected),"إجمالي التحصيل المسجل","blue") +
+      kpi("عمولة المعرض",money(ownerSettlementTotals.commission),"إيراد المعرض من التأجير","green") +
+      kpi("تم صرفه للملاك",money(ownerSettlementTotals.paid),"تسويات من الخزنة / البنك","red") +
+      kpi("المتبقي للملاك",money(ownerSettlementTotals.remaining),"التزام قائم غير مسدد","gold") +
+      '</div><p class="panel-note">هذا القسم لا يدخل في إجمالي مصروفات التشغيل أو حساب صافي ربح التشغيل.</p></section>';
     const dashboardDetails =
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>الشرح التفصيلي للمركز المالي</h3><p class="panel-note">كل نتيجة موضحة بمعادلتها ومصدرها حتى تعرف من أين جاء الرقم.</p></div>' +
       badge("محسوب من السجلات الحالية","ok") + '</div>' +
@@ -2525,6 +2539,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '</div>' +
       '<div class="dashboard-info-strip"><span>عدد السيارات: <b>' + m.cars + '</b></span><span>سيارات قيد البيع: <b>' + m.inventory + '</b></span><span>السيارات المباعة: <b>' + m.sold + '</b></span><span>تكلفة إجمالي السيارات المسجلة: <b>' + money(m.purchase) + '</b></span></div>' +
       renderAdminCustodyPanel() +
+      ownerSettlementPanel +
       dashboardDetails +
       renderManagementSuggestions(true) +
       '<div class="two-col section-gap"><section class="panel"><h3>أحدث السيارات المسجلة</h3>' +
