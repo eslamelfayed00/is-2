@@ -4306,7 +4306,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const carId=String(data.get("carId")||""),car=(state.rentalCars||[]).find(x=>String(x.id)===carId),value=num(data.get("amount")),date=String(data.get("date")||today()),method=String(data.get("method")||"cash");
         const row=rentalOwnerBalances().find(x=>x.carId===carId);
         if(!car||!String(car.ownerName||"").trim()||!row)throw new Error("السيارة أو مالكها غير موجود.");
-        if(value<=0||value>row.balance+0.0001||!/^d{4}-d{2}-d{2}$/.test(date))throw new Error("قيمة الصرف تتجاوز المستحق المتاح أو التاريخ غير صحيح.");
+        if(value<=0||value>row.balance+0.0001||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw new Error("قيمة الصرف تتجاوز المستحق المتاح أو التاريخ غير صحيح.");
         await insertFinancialTransaction({transaction_date:date,direction:"outflow",category:"manual",payment_method:method,amount:value,car_id:carId,person_name:car.ownerName,description:"صرف مستحق مالك سيارة تأجير — "+car.model+" — "+String(data.get("notes")||"").trim(),reference:null,source_type:"rental_owner_payout",source_id:carId,is_legacy:false});
         form.reset();render();toast("تم تسجيل صرف مستحق المالك وتحديث الخزنة دون تحميله على مصروفات التشغيل.","success");return;
       }
