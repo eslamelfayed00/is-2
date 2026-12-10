@@ -2561,10 +2561,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const rows=(adminCustodyWorkspace.custody_movements||[]).slice(0,12);
     const movementRows=rows.map(m=>{
       const positive=m.movement_type==="funding"||m.movement_type==="return";
-      const label=m.movement_type==="funding"?"تسليم / زيادة عهدة":(m.movement_type==="return"?"استرداد للخزنة":"مصروف فعلي");
+      const label=m.source_type==="employee_advance"?"سلفة موظف":(m.movement_type==="funding"?"تسليم / زيادة عهدة":(m.movement_type==="return"?"استرداد للخزنة":"مصروف فعلي"));
       return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(label)+'<small class="sub-line">'+esc(m.description||"")+'</small></span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';
     }).join("");
-    return '<section class="panel section-gap"><div class="section-title-row"><div><h3>عهدة المصروفات — AN</h3><p class="panel-note">إدارة العهدة من حساب المدير. تسليم المبلغ يقلل الخزينة، واسترداده يزيدها، والمصروف الفعلي يُخصم من رصيد العهدة فقط.</p></div><strong>'+money(adminCustodyWorkspace.custody_balance||0)+'</strong></div>'+
+    return '<div class="kpi-grid section-gap">'+
+      kpi("إجمالي العهد",money(adminCustodyWorkspace.funding_total||0),"إجمالي مبالغ تغذية العهدة","blue")+
+      kpi("إجمالي المبلغ المنصرف",money(adminCustodyWorkspace.expenses_total||0),"المصروفات فقط دون السلف","red")+
+      kpi("إجمالي السلف",money(adminCustodyWorkspace.advances_total||0),"سلف الموظفين المخصومة من العهدة","gold")+
+      kpi("إجمالي المنصرف + السلف",money(adminCustodyWorkspace.disbursed_total||0),"إجمالي ما تم استهلاكه من العهدة","red")+
+      '</div>'+
+      '<section class="panel section-gap"><div class="section-title-row"><div><h3>عهدة المصروفات — AN</h3><p class="panel-note">إجمالي المنصرف يعرض المصروفات فقط، وإجمالي المنصرف + السلف يجمع المصروفات والسلف المخصومة من العهدة. الرصيد الحالي يظهر بجوار العنوان.</p></div><strong>'+money(adminCustodyWorkspace.custody_balance||0)+'</strong></div>'+
       '<form id="adminCustodyForm" class="form-grid"><label>نوع الحركة<select name="operation" required><option value="funding">زيادة / تسليم مبلغ للعهدة</option><option value="return">استرداد مبلغ من العهدة إلى الخزنة</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان<input name="description" maxlength="300" required placeholder="مثال: تغذية عهدة AN لمصروفات الشهر"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ حركة العهدة</button></div></form>'+
       '<div class="summary-list section-gap">'+(movementRows||'<p class="muted">لا توجد حركات عهدة مسجلة.</p>')+'</div></section>'+
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>اعتماد التقفيل الشهري لعهدة AN</h3><p class="panel-note">عبده يجهز التقفيل، وأنت تعتمد الإغلاق النهائي. الشهر المغلق لا يُفتح إلا بصلاحيتك مع تسجيل مبرر.</p></div></div>'+
