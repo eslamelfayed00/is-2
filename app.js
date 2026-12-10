@@ -4204,7 +4204,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("mainContent").addEventListener("submit",async(event)=>{
     const form=event.target;
     if(role!=="admin"||!session)return;
-    const rentalForms=["rental-car-form","rental-contract-form","rental-expense-form"];
+    const rentalForms=["rental-car-form","rental-car-edit-form","rental-contract-form","rental-contract-edit-form","rental-expense-form"];
     const isRentalPayment=form.classList.contains("rental-payment-form");
     const isDepositCollect=form.classList.contains("rental-deposit-collect-form");
     const isDepositRefund=form.classList.contains("rental-deposit-refund-form");
@@ -4219,7 +4219,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const model=String(data.get("model")||"").trim(),purchaseCost=num(data.get("purchaseCost")),dailyRate=num(data.get("dailyRate")),monthlyRate=num(data.get("monthlyRate"));
         if(!model||purchaseCost<=0||(dailyRate<=0&&monthlyRate<=0))throw new Error("راجع بيانات السيارة وقيمة الأصل والسعر اليومي أو الشهري.");
         Object.assign(car,{model,plate:String(data.get("plate")||"").trim(),purchaseDate:String(data.get("purchaseDate")||""),purchaseCost,dailyRate,monthlyRate,notes:String(data.get("notes")||"").trim()});
-        if(!await saveState(true))throw new Error("تعذر حفظ تعديل السيارة.");
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ تعديل السيارة.");}
         $("rentalCarEditDialog").close();render();toast("تم تعديل بيانات سيارة التأجير دون إنشاء حركة خزنة.","success");return;
       }
       if(form.id==="rental-contract-edit-form"){
@@ -4233,14 +4233,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         if(deposit+0.0001<amount(contract.depositCollected))throw new Error("لا يمكن تخفيض التأمين عن المبلغ الذي تم استلامه بالفعل ("+money(contract.depositCollected)+").");
         Object.assign(contract,{carId,customer:String(data.get("customer")||"").trim(),phone:String(data.get("phone")||"").trim(),startDate,endDate,dailyRate:pricing.dailyRate,monthlyRate,totalDays:pricing.days,totalMonths:pricing.months,totalExtraDays:pricing.extraDays,totalAmount:pricing.total,deposit,notes:String(data.get("notes")||"").trim(),updatedAt:new Date().toISOString()});
         if(!contract.customer)throw new Error("اكتب اسم المستأجر.");
-        if(!await saveState(true))throw new Error("تعذر حفظ تعديلات العقد.");
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ تعديلات العقد.");}
         $("rentalContractEditDialog").close();render();toast("تم تعديل العقد مع الحفاظ على كل الدفعات والتأمينات والحركات السابقة.","success");return;
       }
       if(form.id==="rental-car-form"){
         const car={id:makeId(),model:String(data.get("model")||"").trim(),plate:String(data.get("plate")||"").trim(),purchaseDate:String(data.get("purchaseDate")||today()),purchaseCost:num(data.get("purchaseCost")),dailyRate:num(data.get("dailyRate")),monthlyRate:num(data.get("monthlyRate")),notes:String(data.get("notes")||"").trim(),assetSource:"owner_funds_outside_showroom_cash",createdAt:new Date().toISOString()};
         if(!car.model||car.purchaseCost<=0||(car.dailyRate<=0&&car.monthlyRate<=0))throw new Error("راجع بيانات السيارة وقيمة الأصل، وأدخل سعرًا يوميًا أو شهريًا على الأقل.");
         state.rentalCars.unshift(car);
-        if(!await saveState(true))throw new Error("تعذر حفظ أصل السيارة.");
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ أصل السيارة.");}
         form.reset();render();toast("تم تسجيل السيارة كأصل للتأجير دون التأثير على الخزنة أو مخزون البيع.","success");return;
       }
       if(form.id==="rental-contract-form"){
@@ -4251,7 +4251,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const contract={id:makeId(),carId,customer:String(data.get("customer")||"").trim(),phone:String(data.get("phone")||"").trim(),startDate,endDate,dailyRate:pricing.dailyRate,monthlyRate,totalDays:days,totalMonths:pricing.months,totalExtraDays:pricing.extraDays,totalAmount:pricing.total,paidAmount:0,deposit,depositCollected:0,depositRefunded:0,depositSettlements:[],notes:String(data.get("notes")||"").trim(),status:"active",createdAt:new Date().toISOString()};
         if(!contract.customer)throw new Error("اكتب اسم المستأجر.");
         state.rentalContracts.unshift(contract);
-        if(!await saveState(true))throw new Error("تعذر حفظ عقد الإيجار.");
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ عقد الإيجار.");}
         form.reset();render();toast("تم تسجيل عقد الإيجار. سجّل التحصيل والتأمين عند استلامهما فعليًا.","success");return;
       }
       if(form.id==="rental-expense-form"){
