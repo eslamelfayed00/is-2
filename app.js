@@ -4227,13 +4227,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   $("mainContent").addEventListener("submit",async(event)=>{
     const form=event.target;
-    if(role!=="admin"||!session)return;
+    if(!(form instanceof HTMLFormElement))return;
     const rentalForms=["rental-car-form","rental-car-edit-form","rental-contract-form","rental-contract-edit-form","rental-expense-form"];
     const isRentalPayment=form.classList.contains("rental-payment-form");
     const isDepositCollect=form.classList.contains("rental-deposit-collect-form");
     const isDepositRefund=form.classList.contains("rental-deposit-refund-form");
     if(!rentalForms.includes(form.id)&&!isRentalPayment&&!isDepositCollect&&!isDepositRefund)return;
+    // Always stop native browser submission first: otherwise a transient auth-state
+    // mismatch can reload the whole app and look like an unexpected logout.
     event.preventDefault();
+    if(role!=="admin"||!session){toast("انتهت جلسة الإدارة أو لا توجد صلاحية للحفظ. حدّث الصفحة وسجّل الدخول مرة أخرى.","error");return;}
     const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;
     const previous=clone(state);
     try{
@@ -4679,8 +4682,12 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("expenseRequestForm").addEventListener("submit",submitEmployeeExpense);
 
   db.auth.onAuthStateChange((event,authSession)=>{
-    if(event==="SIGNED_OUT" || !authSession){session=null;role=null;showLogin();return;}
-    if(event==="SIGNED_IN" || event==="TOKEN_REFRESHED")setTimeout(()=>boot(authSession),0);
+    // A null INITIAL_SESSION can arrive while Supabase is restoring storage.
+    // Only an explicit SIGNED_OUT event should clear the active app session.
+    if(event==="SIGNED_OUT"){session=null;role=null;showLogin();return;}
+    if(authSession && (event==="INITIAL_SESSION" || event==="SIGNED_IN" || event==="TOKEN_REFRESHED")) {
+      setTimeout(()=>boot(authSession),0);
+    }
   });
   window.addEventListener("online",()=>{if(role==="admin")setSync("متصل","");});
   window.addEventListener("offline",()=>setSync("لا يوجد اتصال","offline"));
