@@ -3329,7 +3329,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     return !rentalCarHasOverlap(car.id,currentDate,currentDate);
   }
   function rentalContractDays(start,end) {
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(start||""))||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(end||"")))return 0;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(start||""))||!/^\d{4}-\d{2}-\d{2}$/.test(String(end||"")))return 0;
     const a=new Date(start+"T00:00:00"),b=new Date(end+"T00:00:00");
     if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<a)return 0;
     const valid=(d,value)=>d.getFullYear()===Number(value.slice(0,4))&&d.getMonth()+1===Number(value.slice(5,7))&&d.getDate()===Number(value.slice(8,10));
