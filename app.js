@@ -1963,6 +1963,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function transactionCategoryLabel(category,sourceType,direction) {
+    if(sourceType==="rental_owner_payout")return "صرف مستحق مالك سيارة تأجير";
     if(sourceType==="reimbursable")return direction==="inflow"?"مبالغ مستحقة الاسترداد":"مصروفات قابلة للاسترداد";
     const labels={car_collection:"تحصيل سيارة",car_purchase:"سداد شراء سيارة",car_prep:"سداد تجهيز سيارة",commission_income:"وارد عمولة وساطة بيع سيارة",commission_expense:"منصرف عمولة وساطة بيع سيارة",finance_commission_collection:"تحصيل عمولة تمويل",expense:"مصروف تشغيل",capital_deposit:"إيداع رأس مال",capital_withdrawal:"سحب رأس مال",rental_owner_payout:"صرف مستحق مالك سيارة تأجير",manual:"حركة أخرى",reversal:"قيد عكسي"};
     return labels[category]||category||"حركة مالية";
@@ -1991,7 +1992,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   function printFinancialReceipt(transactionId) {
     const tx=financialTransactions.find(item=>String(item.id)===String(transactionId));
     if(!tx){toast("الحركة المالية غير موجودة.","error");return;}
-    const car=state.cars.find(item=>String(item.id)===String(tx.car_id||""));
+    const car=state.cars.find(item=>String(item.id)===String(tx.car_id||""))||(state.rentalCars||[]).find(item=>String(item.id)===String(tx.car_id||""));
     const receiptNo=tx.reference||String(tx.id||"").slice(0,8);
     const title=tx.direction==="inflow"?"إيصال استلام نقدية":"إيصال صرف نقدية";
     const host=$("printReceipt");
@@ -3447,7 +3448,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const rented=active.find(x=>String(x.carId)===String(car.id));
       const carIncome=contracts.filter(x=>String(x.carId)===String(car.id)).reduce((v,x)=>v+amount(x.paidAmount),0);
       const carExpense=expenses.filter(x=>String(x.carId)===String(car.id)).reduce((v,x)=>v+amount(x.amount),0);
-      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(car.model||"سيارة تأجير")+'</div><div class="data-card-sub">'+esc(car.plate||"بدون لوحة")+' · '+(rented?'<span class="negative">مؤجرة</span>':'<span class="positive">متاحة للإيجار</span>')+'</div></div><strong>'+money(car.purchaseCost)+'</strong></div><div class="summary-list"><div class="summary-line"><span>تاريخ الشراء</span><b>'+esc(car.purchaseDate||"—")+'</b></div><div class="summary-line"><span>الإيجار اليومي المقترح</span><b>'+money(car.dailyRate||((amount(car.monthlyRate)||0)/30))+'</b></div><div class="summary-line"><span>الإيجار الشهري المقترح</span><b>'+money(car.monthlyRate)+'</b></div><div class="summary-line"><span>إيراد محصل</span><b class="positive">'+money(carIncome)+'</b></div><div class="summary-line"><span>مصروفات وصيانة</span><b class="negative">'+money(carExpense)+'</b></div><div class="summary-line"><span>صافي التشغيل المحصل</span><b class="'+(carIncome-carExpense>=0?'positive':'negative')+'">'+money(carIncome-carExpense)+'</b></div></div><div class="dialog-actions"><button class="btn btn-outline btn-small" type="button" data-action="rental-car-edit" data-id="'+esc(car.id)+'">تعديل بيانات السيارة</button></div><p class="panel-note">الأصل مسجل خارج خزنة ومخزون سيارات البيع.</p></article>';
+      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(car.model||"سيارة تأجير")+'</div><div class="data-card-sub">'+esc(car.plate||"بدون لوحة")+' · '+(rented?'<span class="negative">مؤجرة</span>':'<span class="positive">متاحة للإيجار</span>')+'</div></div><strong>'+money(car.purchaseCost)+'</strong></div><div class="summary-list"><div class="summary-line"><span>تاريخ الشراء</span><b>'+esc(car.purchaseDate||"—")+'</b></div>'+(car.ownerName?'<div class="summary-line"><span>مالك السيارة</span><b>'+esc(car.ownerName)+'</b></div>':'<div class="summary-line"><span>الملكية</span><b>المعرض</b></div>')+'<div class="summary-line"><span>الإيجار اليومي المقترح</span><b>'+money(car.dailyRate||((amount(car.monthlyRate)||0)/30))+'</b></div><div class="summary-line"><span>الإيجار الشهري المقترح</span><b>'+money(car.monthlyRate)+'</b></div><div class="summary-line"><span>إيراد محصل</span><b class="positive">'+money(carIncome)+'</b></div><div class="summary-line"><span>مصروفات وصيانة</span><b class="negative">'+money(carExpense)+'</b></div><div class="summary-line"><span>صافي التشغيل المحصل</span><b class="'+(carIncome-carExpense>=0?'positive':'negative')+'">'+money(carIncome-carExpense)+'</b></div></div><div class="dialog-actions"><button class="btn btn-outline btn-small" type="button" data-action="rental-car-edit" data-id="'+esc(car.id)+'">تعديل بيانات السيارة</button></div><p class="panel-note">الأصل مسجل خارج خزنة ومخزون سيارات البيع.</p></article>';
     }).join("");
     const contractCards=contracts.slice().sort((a,b)=>String(b.startDate||"").localeCompare(String(a.startDate||""))).map(x=>{
       const car=cars.find(c=>String(c.id)===String(x.carId)),collection=rentalContractCollectionBreakdown(x),remaining=collection.remaining;
