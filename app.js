@@ -873,7 +873,7 @@
 
   async function writeStateAudit(beforeState,afterState) {
     if(!beforeState || !afterState) return;
-    const collections=["cars","expenses","debts","capital","partnerMovements","documents"];
+    const collections=["cars","rentalCars","rentalContracts","rentalExpenses","expenses","debts","capital","partnerMovements","documents"];
     const rows=[];
     collections.forEach(collection=>{
       const before=new Map((beforeState[collection]||[]).map(item=>[String(item.id),item]));
@@ -2023,7 +2023,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const cards=rows.slice(0,100).map(t=>{
       const car=state.cars.find(c=>String(c.id)===String(t.car_id||""));
       const sign=t.direction==="inflow"?"+":"−";
-      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):""))+'</div></article>';
+      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(t.source_type)?badge("التسوية من قسم التأجير","warn"):(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):"")))+'</div></article>';
     }).join("");
     return heading("دفتر الحركة والخزينة","دفتر موحد للمقبوضات والمدفوعات مع الاحتفاظ بالأثر التاريخي.",'<button class="btn btn-primary btn-small" data-action="add-financial-transaction">+ تسجيل حركة</button>')+
       '<div class="kpi-grid">'+kpi("الوارد خلال الشهر",money(inflow),"من أول الشهر","green")+kpi("المنصرف خلال الشهر",money(outflow),"من أول الشهر","red")+kpi("صافي الحركة",money(inflow-outflow),"الوارد ناقص المنصرف",inflow>=outflow?"blue":"red")+kpi("عدد الحركات",monthRows.length,"حركة خلال الشهر","gold")+'</div>'+
@@ -3225,7 +3225,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const cost = sold.reduce((s,c)=>s+amount(c.purchasePrice)+amount(c.prepCost),0);
     const gross = revenue-cost;
     const expenseTotal = operatingExpenseTotal(expenses);
-    const rentalIncome=(financialTransactions||[]).filter(tx=>tx.source_type==="rental_income"&&tx.direction==="inflow"&&!tx.reversal_of&&inPeriod(tx.transaction_date)).reduce((sum,tx)=>sum+amount(tx.amount),0);
+    const reversedRentalIds=new Set((financialTransactions||[]).filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
+    const rentalIncome=(financialTransactions||[]).filter(tx=>tx.source_type==="rental_income"&&tx.direction==="inflow"&&!tx.reversal_of&&!reversedRentalIds.has(String(tx.id))&&inPeriod(tx.transaction_date)).reduce((sum,tx)=>sum+amount(tx.amount),0);
     const rentalExpenses=(state.rentalExpenses||[]).filter(x=>inPeriod(x.date));
     const rentalExpenseTotal=rentalExpenses.reduce((sum,x)=>sum+amount(x.amount),0);
     const rentalNet=rentalIncome-rentalExpenseTotal;
@@ -3314,17 +3315,38 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
 
+  function rentalCarHasOverlap(carId,startDate,endDate,excludeContractId) {
+    return (state.rentalContracts||[]).some(contract=>
+      String(contract.id)!==String(excludeContractId||"") &&
+      String(contract.carId)===String(carId) &&
+      contract.status!=="closed" &&
+      String(contract.startDate||"")<=String(endDate||"") &&
+      String(contract.endDate||"")>=String(startDate||"")
+    );
+  }
   function rentalCarIsAvailable(car) {
-    return !(state.rentalContracts||[]).some(contract=>String(contract.carId)===String(car.id)&&contract.status!=="closed"&&String(contract.endDate||"")>=today());
+    const currentDate=today();
+    return !rentalCarHasOverlap(car.id,currentDate,currentDate);
   }
   function rentalContractDays(start,end) {
-    if(!start||!end)return 0;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(start||""))||!/^\d{4}-\d{2}-\d{2}$/.test(String(end||"")))return 0;
     const a=new Date(start+"T00:00:00"),b=new Date(end+"T00:00:00");
-    return Math.max(0,Math.round((b-a)/86400000)+1);
+    if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<a)return 0;
+    const valid=(d,value)=>d.getFullYear()===Number(value.slice(0,4))&&d.getMonth()+1===Number(value.slice(5,7))&&d.getDate()===Number(value.slice(8,10));
+    if(!valid(a,start)||!valid(b,end))return 0;
+    return Math.round((b-a)/86400000)+1;
+  }
+  function rentalRatesFromForm(data,car) {
+    const dailyRaw=String(data.get("dailyRate")??"").trim();
+    const monthlyRaw=String(data.get("monthlyRate")??"").trim();
+    const monthly=monthlyRaw!==""?num(monthlyRaw):num(car&&car.monthlyRate);
+    const daily=dailyRaw!==""?num(dailyRaw):(monthlyRaw!==""&&monthly>0?monthly/30:(num(car&&car.dailyRate)||monthly/30));
+    return {dailyRate:daily,monthlyRate:monthly};
   }
   function rentalPricing(start,end,dailyRate,monthlyRate) {
     const days=rentalContractDays(start,end),daily=num(dailyRate),monthly=num(monthlyRate);
     if(!days||(!daily&&!monthly))return {days,months:0,extraDays:0,dailyRate:daily||(monthly/30),monthlyRate:monthly,total:0};
+    if(monthly<=0)return {days,months:0,extraDays:days,dailyRate:daily,monthlyRate:0,total:days*daily};
     const startDate=new Date(start+"T00:00:00"),exclusiveEnd=new Date(end+"T00:00:00");
     exclusiveEnd.setDate(exclusiveEnd.getDate()+1);
     let months=0,anchor=new Date(startDate);
@@ -3374,15 +3396,17 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   function renderRentals() {
     const cars=state.rentalCars||[],contracts=state.rentalContracts||[],expenses=state.rentalExpenses||[];
     const available=cars.filter(rentalCarIsAvailable);
-    const active=contracts.filter(x=>x.status!=="closed"&&String(x.endDate||"")>=today());
-    const collected=financialTransactions.filter(x=>x.source_type==="rental_income"&&x.direction==="inflow"&&!x.reversal_of).reduce((s,x)=>s+amount(x.amount),0);
+    const currentDate=today();
+    const active=contracts.filter(x=>x.status!=="closed"&&String(x.startDate||"")<=currentDate&&String(x.endDate||"")>=currentDate);
+    const reversedRentalTransactions=new Set(financialTransactions.filter(x=>x.reversal_of).map(x=>String(x.reversal_of)));
+    const collected=financialTransactions.filter(x=>x.source_type==="rental_income"&&x.direction==="inflow"&&!x.reversal_of&&!reversedRentalTransactions.has(String(x.id))).reduce((s,x)=>s+amount(x.amount),0);
     const depositsHeld=contracts.reduce((s,x)=>s+Math.max(0,amount(x.depositCollected)-amount(x.depositRefunded)-amount(x.depositRetained)),0);
     const collectionTotals=contracts.reduce((s,x)=>{const b=rentalContractCollectionBreakdown(x);s.dueNow+=b.dueNow;s.future+=b.future;s.remaining+=b.remaining;return s;},{dueNow:0,future:0,remaining:0});
     const outstanding=collectionTotals.dueNow;
     const expenseTotal=expenses.reduce((s,x)=>s+amount(x.amount),0);
     const retainedDeposits=contracts.reduce((s,x)=>s+amount(x.depositRetained),0);
     const carOptions=cars.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.model||"سيارة")+' · '+esc(x.plate||"بدون لوحة")+'</option>').join("");
-    const availableCarOptions=available.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.model||"سيارة")+' · '+esc(x.plate||"بدون لوحة")+'</option>').join("");
+    const availableCarOptions=cars.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.model||"سيارة")+' · '+esc(x.plate||"بدون لوحة")+'</option>').join("");
     const carCards=cars.map(car=>{
       const rented=active.find(x=>String(x.carId)===String(car.id));
       const carIncome=contracts.filter(x=>String(x.carId)===String(car.id)).reduce((v,x)=>v+amount(x.paidAmount),0);
@@ -3404,7 +3428,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     return heading("تأجير السيارات","إدارة الأصول والعقود والتأمين والمصروفات وتقارير ربحية كل سيارة بصورة مستقلة عن مخزون البيع.")+
       '<section class="panel section-gap"><h3>ملخص نشاط التأجير</h3><div class="summary-list"><div class="summary-line"><span>إجمالي أصول التأجير</span><strong>'+money(cars.reduce((s,x)=>s+amount(x.purchaseCost),0))+'</strong></div><div class="summary-line"><span>سيارات متاحة / مؤجرة</span><strong>'+available.length+' / '+active.length+'</strong></div><div class="summary-line"><span>إيرادات إيجار محصلة</span><strong class="positive">'+money(collected)+'</strong></div><div class="summary-line"><span>مصروفات وصيانة</span><strong class="negative">'+money(expenseTotal)+'</strong></div><div class="summary-line"><span>صافي التشغيل المحصل</span><strong class="'+(collected-expenseTotal>=0?'positive':'negative')+'">'+money(collected-expenseTotal)+'</strong></div><div class="summary-line"><span>مبالغ مستحقة للتحصيل حاليًا</span><strong class="negative">'+money(collectionTotals.dueNow)+'</strong></div><div class="summary-line"><span>مبالغ متوقعة عن المدة المتبقية</span><strong>'+money(collectionTotals.future)+'</strong></div><div class="summary-line"><span>إجمالي المتبقي من جميع العقود</span><strong>'+money(collectionTotals.remaining)+'</strong></div><div class="summary-line"><span>تعويضات محتجزة من التأمين بعد التسوية</span><strong>'+money(retainedDeposits)+'</strong></div><div class="summary-line"><span>تأمينات مستلمة ولم تُرد بعد (التزام)</span><strong>'+money(depositsHeld)+'</strong></div></div><p class="panel-note">التأمين المستلم ليس إيرادًا ولا ربحًا. استلام ورد التأمين يسجل حركة نقدية منفصلة ولا يدخل في إيرادات الإيجار. أصل السيارة لا يغير خزنة المعرض أو سيولة شراء سيارات البيع.</p></section>'+
       '<section class="panel section-gap"><h3>إضافة أصل سيارة للتأجير</h3><form id="rental-car-form" class="form-grid"><label>موديل / بيان السيارة<input name="model" required maxlength="120"></label><label>رقم اللوحة<input name="plate" maxlength="40"></label><label>تاريخ الشراء<input name="purchaseDate" type="date" value="'+today()+'" required></label><label>قيمة شراء الأصل (ج.م)<input name="purchaseCost" type="number" min="0.01" step="0.01" required></label><label>الإيجار اليومي المقترح (ج.م)<input name="dailyRate" type="number" min="0" step="0.01"></label><label>الإيجار الشهري المقترح (ج.م)<input name="monthlyRate" type="number" min="0" step="0.01"></label><label class="full">ملاحظات<input name="notes" maxlength="500"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ أصل سيارة التأجير</button></div></form></section>'+
-      '<section class="panel section-gap"><h3>تسجيل عقد إيجار</h3><form id="rental-contract-form" class="form-grid"><label>السيارة<select name="carId" required><option value="">اختر السيارة</option>'+availableCarOptions+'</select></label><label>اسم المستأجر<input name="customer" required maxlength="120"></label><label>رقم الهاتف<input name="phone" type="tel" maxlength="40"></label><label>بداية الإيجار<input name="startDate" type="date" value="'+today()+'" required></label><label>نهاية الإيجار<input name="endDate" type="date" required></label><label>سعر الإيجار اليومي<input name="dailyRate" type="number" min="0" step="0.01"></label><label>سعر الإيجار الشهري<input name="monthlyRate" type="number" min="0" step="0.01"></label><label>التأمين المطلوب (مسترد)<input name="deposit" type="number" min="0" step="0.01" value="0"></label><label class="full">شروط وملاحظات العقد<input name="notes" maxlength="500"></label><div class="full"><button class="btn btn-primary" type="submit" '+(available.length?"":"disabled")+'>حفظ عقد الإيجار</button></div></form><p class="panel-note">يتم احتساب كل شهر كامل بسعر الشهر، ثم الأيام الإضافية بسعر اليوم. إذا أدخلت السعر الشهري فقط، يُحسب سعر اليوم تلقائيًا بقسمة الشهر على 30. والتأمين المتفق عليه لا يُعتبر مستلمًا إلا بعد تسجيل تحصيله فعليًا أدناه.</p></section>'+
+      '<section class="panel section-gap"><h3>تسجيل عقد إيجار</h3><form id="rental-contract-form" class="form-grid"><label>السيارة<select name="carId" required><option value="">اختر السيارة</option>'+availableCarOptions+'</select></label><label>اسم المستأجر<input name="customer" required maxlength="120"></label><label>رقم الهاتف<input name="phone" type="tel" maxlength="40"></label><label>بداية الإيجار<input name="startDate" type="date" value="'+today()+'" required></label><label>نهاية الإيجار<input name="endDate" type="date" required></label><label>سعر الإيجار اليومي<input name="dailyRate" type="number" min="0" step="0.01"></label><label>سعر الإيجار الشهري<input name="monthlyRate" type="number" min="0" step="0.01"></label><label>التأمين المطلوب (مسترد)<input name="deposit" type="number" min="0" step="0.01" value="0"></label><label class="full">شروط وملاحظات العقد<input name="notes" maxlength="500"></label><div class="full"><button class="btn btn-primary" type="submit" '+(cars.length?"":"disabled")+'>حفظ عقد الإيجار</button></div></form><p class="panel-note">يتم احتساب كل شهر كامل بسعر الشهر، ثم الأيام الإضافية بسعر اليوم. إذا أدخلت السعر الشهري فقط، يُحسب سعر اليوم تلقائيًا بقسمة الشهر على 30. ولو هتحاسب يومي فقط، أدخل السعر اليومي واجعل الشهري صفرًا. والتأمين المتفق عليه لا يُعتبر مستلمًا إلا بعد تسجيل تحصيله فعليًا أدناه.</p></section>'+
       '<section class="panel section-gap"><h3>تسجيل مصروف أو صيانة لسيارة تأجير</h3><form id="rental-expense-form" class="form-grid"><label>السيارة<select name="carId" required><option value="">اختر السيارة</option>'+carOptions+'</select></label><label>نوع المصروف<select name="category"><option>صيانة</option><option>غسيل ونظافة</option><option>ترخيص ورسوم</option><option>تأمين السيارة</option><option>وقود وانتقالات</option><option>أخرى</option></select></label><label>البيان<input name="description" required maxlength="180"></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label>طريقة الدفع<select name="method"><option value="cash">نقداً من الخزنة</option><option value="bank_transfer">تحويل بنكي</option></select></label><label class="full">ملاحظات<input name="notes" maxlength="300"></label><div class="full"><button class="btn btn-primary" type="submit" '+(cars.length?"":"disabled")+'>حفظ المصروف وربطه بالسيارة</button></div></form></section>'+
       '<section class="panel section-gap"><h3>كشف حساب وربحية كل سيارة</h3>'+(carCards||empty("لم تتم إضافة سيارات للتأجير بعد."))+'</section>'+
       '<section class="panel section-gap"><h3>العقود والتحصيلات والتأمين</h3>'+(contractCards||empty("لا توجد عقود إيجار مسجلة بعد."))+'</section>'+
@@ -4203,13 +4227,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   $("mainContent").addEventListener("submit",async(event)=>{
     const form=event.target;
-    if(role!=="admin"||!session)return;
-    const rentalForms=["rental-car-form","rental-contract-form","rental-expense-form"];
+    if(!(form instanceof HTMLFormElement))return;
+    const rentalForms=["rental-car-form","rental-car-edit-form","rental-contract-form","rental-contract-edit-form","rental-expense-form"];
     const isRentalPayment=form.classList.contains("rental-payment-form");
     const isDepositCollect=form.classList.contains("rental-deposit-collect-form");
     const isDepositRefund=form.classList.contains("rental-deposit-refund-form");
     if(!rentalForms.includes(form.id)&&!isRentalPayment&&!isDepositCollect&&!isDepositRefund)return;
+    // Always stop native browser submission first: otherwise a transient auth-state
+    // mismatch can reload the whole app and look like an unexpected logout.
     event.preventDefault();
+    if(role!=="admin"||!session){toast("انتهت جلسة الإدارة أو لا توجد صلاحية للحفظ. حدّث الصفحة وسجّل الدخول مرة أخرى.","error");return;}
     const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;
     const previous=clone(state);
     try{
@@ -4219,39 +4246,41 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const model=String(data.get("model")||"").trim(),purchaseCost=num(data.get("purchaseCost")),dailyRate=num(data.get("dailyRate")),monthlyRate=num(data.get("monthlyRate"));
         if(!model||purchaseCost<=0||(dailyRate<=0&&monthlyRate<=0))throw new Error("راجع بيانات السيارة وقيمة الأصل والسعر اليومي أو الشهري.");
         Object.assign(car,{model,plate:String(data.get("plate")||"").trim(),purchaseDate:String(data.get("purchaseDate")||""),purchaseCost,dailyRate,monthlyRate,notes:String(data.get("notes")||"").trim()});
-        if(!await saveState(true))throw new Error("تعذر حفظ تعديل السيارة.");
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ تعديل السيارة.");}
         $("rentalCarEditDialog").close();render();toast("تم تعديل بيانات سيارة التأجير دون إنشاء حركة خزنة.","success");return;
       }
       if(form.id==="rental-contract-edit-form"){
         const contract=(state.rentalContracts||[]).find(x=>String(x.id)===String(data.get("contractId")||""));if(!contract)throw new Error("عقد الإيجار غير موجود.");
         const carId=String(data.get("carId")||""),car=(state.rentalCars||[]).find(x=>String(x.id)===carId);
-        const startDate=String(data.get("startDate")||""),endDate=String(data.get("endDate")||""),dailyRate=num(data.get("dailyRate"))||num(car&&car.dailyRate)||(num(data.get("monthlyRate"))||num(car&&car.monthlyRate))/30,monthlyRate=num(data.get("monthlyRate"))||num(car&&car.monthlyRate),pricing=rentalPricing(startDate,endDate,dailyRate,monthlyRate),deposit=num(data.get("deposit"));
+        const startDate=String(data.get("startDate")||""),endDate=String(data.get("endDate")||""),rates=rentalRatesFromForm(data,car),dailyRate=rates.dailyRate,monthlyRate=rates.monthlyRate,pricing=rentalPricing(startDate,endDate,dailyRate,monthlyRate),deposit=num(data.get("deposit"));
         if(!car||!startDate||!endDate||pricing.days<1||(dailyRate<=0&&monthlyRate<=0)||deposit<0)throw new Error("راجع السيارة والتواريخ والأسعار والتأمين.");
-        const overlap=(state.rentalContracts||[]).some(other=>String(other.id)!==String(contract.id)&&String(other.carId)===carId&&other.status!=="closed"&&String(other.startDate||"")<=endDate&&String(other.endDate||"")>=startDate);
+        const overlap=rentalCarHasOverlap(carId,startDate,endDate,contract.id);
         if(overlap)throw new Error("السيارة مرتبطة بعقد آخر يتداخل مع المدة الجديدة.");
         if(pricing.total+0.0001<amount(contract.paidAmount))throw new Error("إجمالي الإيجار الجديد أقل من المبالغ المحصلة بالفعل ("+money(contract.paidAmount)+").");
         if(deposit+0.0001<amount(contract.depositCollected))throw new Error("لا يمكن تخفيض التأمين عن المبلغ الذي تم استلامه بالفعل ("+money(contract.depositCollected)+").");
-        Object.assign(contract,{carId,customer:String(data.get("customer")||"").trim(),phone:String(data.get("phone")||"").trim(),startDate,endDate,dailyRate:pricing.dailyRate,monthlyRate,totalDays:pricing.days,totalMonths:pricing.months,totalExtraDays:pricing.extraDays,totalAmount:pricing.total,deposit,notes:String(data.get("notes")||"").trim(),updatedAt:new Date().toISOString()});
-        if(!contract.customer)throw new Error("اكتب اسم المستأجر.");
-        if(!await saveState(true))throw new Error("تعذر حفظ تعديلات العقد.");
+        const customer=String(data.get("customer")||"").trim();
+        if(!customer)throw new Error("اكتب اسم المستأجر.");
+        Object.assign(contract,{carId,customer,phone:String(data.get("phone")||"").trim(),startDate,endDate,dailyRate:pricing.dailyRate,monthlyRate,totalDays:pricing.days,totalMonths:pricing.months,totalExtraDays:pricing.extraDays,totalAmount:pricing.total,deposit,notes:String(data.get("notes")||"").trim(),updatedAt:new Date().toISOString()});
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ تعديلات العقد.");}
         $("rentalContractEditDialog").close();render();toast("تم تعديل العقد مع الحفاظ على كل الدفعات والتأمينات والحركات السابقة.","success");return;
       }
       if(form.id==="rental-car-form"){
         const car={id:makeId(),model:String(data.get("model")||"").trim(),plate:String(data.get("plate")||"").trim(),purchaseDate:String(data.get("purchaseDate")||today()),purchaseCost:num(data.get("purchaseCost")),dailyRate:num(data.get("dailyRate")),monthlyRate:num(data.get("monthlyRate")),notes:String(data.get("notes")||"").trim(),assetSource:"owner_funds_outside_showroom_cash",createdAt:new Date().toISOString()};
         if(!car.model||car.purchaseCost<=0||(car.dailyRate<=0&&car.monthlyRate<=0))throw new Error("راجع بيانات السيارة وقيمة الأصل، وأدخل سعرًا يوميًا أو شهريًا على الأقل.");
         state.rentalCars.unshift(car);
-        if(!await saveState(true))throw new Error("تعذر حفظ أصل السيارة.");
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ أصل السيارة.");}
         form.reset();render();toast("تم تسجيل السيارة كأصل للتأجير دون التأثير على الخزنة أو مخزون البيع.","success");return;
       }
       if(form.id==="rental-contract-form"){
         const carId=String(data.get("carId")||""),car=(state.rentalCars||[]).find(x=>String(x.id)===carId);
-        const startDate=String(data.get("startDate")||""),endDate=String(data.get("endDate")||""),dailyRate=num(data.get("dailyRate"))||num(car&&car.dailyRate)||(num(data.get("monthlyRate"))||num(car&&car.monthlyRate))/30,monthlyRate=num(data.get("monthlyRate"))||num(car&&car.monthlyRate),pricing=rentalPricing(startDate,endDate,dailyRate,monthlyRate),days=pricing.days,deposit=num(data.get("deposit"));
-        if(!car||!rentalCarIsAvailable(car))throw new Error("السيارة غير متاحة للإيجار حاليًا.");
+        const startDate=String(data.get("startDate")||""),endDate=String(data.get("endDate")||""),rates=rentalRatesFromForm(data,car),dailyRate=rates.dailyRate,monthlyRate=rates.monthlyRate,pricing=rentalPricing(startDate,endDate,dailyRate,monthlyRate),days=pricing.days,deposit=num(data.get("deposit"));
+        if(!car)throw new Error("السيارة غير موجودة في سجل التأجير.");
         if(!startDate||!endDate||days<1||(dailyRate<=0&&monthlyRate<=0)||deposit<0)throw new Error("راجع تواريخ العقد وأدخل سعرًا يوميًا أو شهريًا صحيحًا.");
+        if(rentalCarHasOverlap(carId,startDate,endDate))throw new Error("السيارة مرتبطة بعقد آخر يتداخل مع المدة المحددة.");
         const contract={id:makeId(),carId,customer:String(data.get("customer")||"").trim(),phone:String(data.get("phone")||"").trim(),startDate,endDate,dailyRate:pricing.dailyRate,monthlyRate,totalDays:days,totalMonths:pricing.months,totalExtraDays:pricing.extraDays,totalAmount:pricing.total,paidAmount:0,deposit,depositCollected:0,depositRefunded:0,depositSettlements:[],notes:String(data.get("notes")||"").trim(),status:"active",createdAt:new Date().toISOString()};
         if(!contract.customer)throw new Error("اكتب اسم المستأجر.");
         state.rentalContracts.unshift(contract);
-        if(!await saveState(true))throw new Error("تعذر حفظ عقد الإيجار.");
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ عقد الإيجار.");}
         form.reset();render();toast("تم تسجيل عقد الإيجار. سجّل التحصيل والتأمين عند استلامهما فعليًا.","success");return;
       }
       if(form.id==="rental-expense-form"){
@@ -4260,8 +4289,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const expense={id:makeId(),carId,category:String(data.get("category")||"أخرى"),description:String(data.get("description")||"").trim(),amount:value,date,method,paymentMethod:method==="cash"?"نقداً":"تحويل بنكي",notes:String(data.get("notes")||"").trim(),createdAt:new Date().toISOString()};
         if(!expense.description)throw new Error("اكتب بيان المصروف.");
         state.rentalExpenses.unshift(expense);
-        if(!await saveState(true))throw new Error("تعذر حفظ مصروف التأجير.");
-        try{await insertFinancialTransaction({transaction_date:date,direction:"outflow",category:"manual",payment_method:method,amount:value,car_id:null,person_name:"",description:"مصروف تأجير — "+car.model+" — "+expense.category+" — "+expense.description,reference:null,source_type:"rental_expense",source_id:expense.id,is_legacy:false});}
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ مصروف التأجير.");}
+        try{await insertFinancialTransaction({transaction_date:date,direction:"outflow",category:"manual",payment_method:method,amount:value,car_id:carId,person_name:"",description:"مصروف تأجير — "+car.model+" — "+expense.category+" — "+expense.description,reference:null,source_type:"rental_expense",source_id:expense.id,is_legacy:false});}
         catch(e){state=previous;await saveState(true);throw e;}
         render();toast("تم تسجيل المصروف وربطه بسيارة التأجير، وتحديث دفتر الحركة.","success");return;
       }
@@ -4276,21 +4305,21 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         contract.paidAmount=amount(contract.paidAmount)+value;
         if(!Array.isArray(contract.payments))contract.payments=[];
         contract.payments.unshift({amount:value,date,method,notes:String(data.get("notes")||"").trim()});
-        tx={transaction_date:date,direction:"inflow",category:"manual",payment_method:method,amount:value,car_id:null,person_name:contract.customer,description:"تحصيل إيجار سيارة — "+((state.rentalCars||[]).find(x=>String(x.id)===String(contract.carId))||{}).model,reference:null,source_type:"rental_income",source_id:contract.id,is_legacy:false};
+        tx={transaction_date:date,direction:"inflow",category:"manual",payment_method:method,amount:value,car_id:String(contract.carId||""),person_name:contract.customer,description:"تحصيل إيجار سيارة — "+((state.rentalCars||[]).find(x=>String(x.id)===String(contract.carId))||{}).model,reference:null,source_type:"rental_income",source_id:contract.id,is_legacy:false};
       }else if(isDepositCollect){
         const remaining=Math.max(0,amount(contract.deposit)-amount(contract.depositCollected));
         if(value>remaining+0.0001)throw new Error("قيمة التأمين تتجاوز التأمين المتفق عليه.");
         contract.depositCollected=amount(contract.depositCollected)+value;
-        tx={transaction_date:date,direction:"inflow",category:"manual",payment_method:method,amount:value,car_id:null,person_name:contract.customer,description:"استلام تأمين مسترد لعقد تأجير",reference:null,source_type:"rental_deposit",source_id:contract.id,is_legacy:false};
+        tx={transaction_date:date,direction:"inflow",category:"manual",payment_method:method,amount:value,car_id:String(contract.carId||""),person_name:contract.customer,description:"استلام تأمين مسترد لعقد تأجير",reference:null,source_type:"rental_deposit",source_id:contract.id,is_legacy:false};
       }else if(isDepositRefund){
-        const balance=Math.max(0,amount(contract.depositCollected)-amount(contract.depositRefunded));
+        const balance=Math.max(0,amount(contract.depositCollected)-amount(contract.depositRefunded)-amount(contract.depositRetained));
         if(value>balance+0.0001)throw new Error("المبلغ المرتجع يتجاوز التأمين المستلم غير المسوى.");
         contract.depositRefunded=amount(contract.depositRefunded)+value;
         const retained=Math.max(0,balance-value);
         contract.depositRetained=amount(contract.depositRetained)+retained;
         if(!Array.isArray(contract.depositSettlements))contract.depositSettlements=[];
         contract.depositSettlements.unshift({refunded:value,retained,date,method,notes:String(data.get("notes")||"").trim()});
-        tx={transaction_date:date,direction:"outflow",category:"manual",payment_method:method,amount:value,car_id:null,person_name:contract.customer,description:"رد تأمين عقد تأجير — "+String(data.get("notes")||"").trim(),reference:null,source_type:"rental_deposit_refund",source_id:contract.id,is_legacy:false};
+        tx={transaction_date:date,direction:"outflow",category:"manual",payment_method:method,amount:value,car_id:String(contract.carId||""),person_name:contract.customer,description:"رد تأمين عقد تأجير — "+String(data.get("notes")||"").trim(),reference:null,source_type:"rental_deposit_refund",source_id:contract.id,is_legacy:false};
       }
       if(!tx)throw new Error("نوع الحركة غير معروف.");
       if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ بيانات العقد.");}
@@ -4578,6 +4607,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="reverse-financial-transaction"){
       const tx=financialTransactions.find(item=>String(item.id)===String(btn.dataset.id));
       if(!tx){toast("الحركة غير موجودة.","error");return;}
+      if(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(tx.source_type)){toast("حركة التأجير مرتبطة ببيانات العقد أو المصروف. لا تعكسها من دفتر الحركة مباشرة حتى لا يختلف رصيد العقد عن الخزنة؛ يلزم تسويتها من قسم التأجير.","error");return;}
       if(financialTransactions.some(item=>String(item.reversal_of||"")===String(tx.id))){toast("هذه الحركة سبق عكسها.","error");return;}
       const reason=prompt("اكتب سبب عكس الحركة المالية:");
       if(reason===null)return;
@@ -4652,8 +4682,12 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("expenseRequestForm").addEventListener("submit",submitEmployeeExpense);
 
   db.auth.onAuthStateChange((event,authSession)=>{
-    if(event==="SIGNED_OUT" || !authSession){session=null;role=null;showLogin();return;}
-    if(event==="SIGNED_IN" || event==="TOKEN_REFRESHED")setTimeout(()=>boot(authSession),0);
+    // A null INITIAL_SESSION can arrive while Supabase is restoring storage.
+    // Only an explicit SIGNED_OUT event should clear the active app session.
+    if(event==="SIGNED_OUT"){session=null;role=null;showLogin();return;}
+    if(authSession && (event==="INITIAL_SESSION" || event==="SIGNED_IN" || event==="TOKEN_REFRESHED")) {
+      setTimeout(()=>boot(authSession),0);
+    }
   });
   window.addEventListener("online",()=>{if(role==="admin")setSync("متصل","");});
   window.addEventListener("offline",()=>setSync("لا يوجد اتصال","offline"));
