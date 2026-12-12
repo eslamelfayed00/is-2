@@ -2011,10 +2011,13 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function canDeleteCashbookTransaction(tx) {
-    if (!isCashbookOwner || !tx || tx.is_legacy || tx.category === "reversal" || tx.reversal_of) return false;
+    if (!isCashbookOwner || !tx || tx.is_legacy) return false;
+    // Reversal entries are deletable from the cashbook. Source-linked original
+    // entries remain managed by their originating module to prevent recreation.
+    if (tx.reversal_of) return true;
     const protectedSources = ["expense","capital","car_cash","car_sale_payment","car_purchase_payment","rental_income","rental_expense","rental_deposit","rental_deposit_refund","finance_commission"];
     if (protectedSources.includes(String(tx.source_type || ""))) return false;
-    return !financialTransactions.some(row => String(row.reversal_of || "") === String(tx.id));
+    return true;
   }
 
   function renderCashbook() {
@@ -4729,9 +4732,15 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const tx=financialTransactions.find(item=>String(item.id)===String(btn.dataset.id));
       if(!isCashbookOwner){toast("حذف المعاملات متاح لمالك النظام فقط.","error");return;}
       if(!tx){toast("المعاملة غير موجودة.","error");return;}
-      if(!canDeleteCashbookTransaction(tx)){toast("هذه المعاملة مرتبطة بسجل آخر أو بقيد عكسي؛ عالجها من القسم الأصلي حتى تظل الحسابات متطابقة.","error");return;}
+      if(!canDeleteCashbookTransaction(tx)){toast("هذه الحركة مرتبطة بسجل أصلي في قسم آخر؛ احذفها من القسم المسؤول حتى لا تعود للظهور.","error");return;}
       if(isPeriodLocked(tx.transaction_date)){toast("لا يمكن حذف معاملة داخل فترة مقفلة. أعد فتح الفترة أولاً.","error");return;}
-      if(!confirm("هل أنت متأكد من حذف المعاملة؟ سيتم حذفها من دفتر الحركة وتحديث الأرصدة، مع الاحتفاظ بسجل تدقيق لعملية الحذف."))return;
+      const hasReversal=financialTransactions.some(item=>String(item.reversal_of||"")===String(tx.id));
+      const promptText=tx.reversal_of
+        ?"هل أنت متأكد من حذف هذا القيد العكسي فقط؟ ستعود الحركة الأصلية لتأثيرها على الرصيد."
+        :(hasReversal
+          ?"هل أنت متأكد من حذف الحركة الأصلية وكل القيود العكسية المرتبطة بها؟ سيتم تسجيل كل عمليات الحذف في سجل المراجعة."
+          :"هل أنت متأكد من حذف المعاملة؟ سيتم تحديث الأرصدة مع الاحتفاظ بسجل تدقيق.");
+      if(!confirm(promptText))return;
       try{
         const result=await db.rpc("delete_financial_transaction",{p_transaction_id:tx.id});
         if(result.error)throw result.error;
