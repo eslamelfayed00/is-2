@@ -4421,7 +4421,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     if(!form||event.target.name!=="description")return;
     const description=String(event.target.value||"").trim().toLowerCase();
     const category=form.elements.category;
-    if(!category)return;
+    if(!category||category.dataset.manualSelection==="true")return;
     const rules=[
       ["رسوم حكومية",/توكيل|مرور|ترخيص|مخالفات|معاينة|إيبان|ابيان|رسوم|شهر عقاري|نيابة|ضريبة/],
       ["صيانة",/صيانة|ميكانيك|زيت|كاوتش|بطارية|قطع غيار|سمكرة|دهان|كهرباء سيارة|غسيل سيارة/],
@@ -4436,7 +4436,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     category.value=description.length>=3?(match?match[0]:"أخرى"):"";
   });
   $("mainContent").addEventListener("change",(event)=>{
-    if(event.target.matches("#anActualExpenseForm select[name=category]"))event.target.dataset.manualSelection="true";
+    if(event.target.matches("#anActualExpenseForm select[name=category]"))event.target.dataset.manualSelection=event.target.value?"true":"false";
   });
   $("mainContent").addEventListener("submit",async(event)=>{
     if(role!=="expense_reviewer")return;
