@@ -778,7 +778,10 @@
   function desiredAppCashMovements(sourceState) {
     const output=[];
     (sourceState.expenses||[]).forEach(item=>{
-      if (!item || !item.id || amount(item.amount)<=0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date||""))) return;
+      // AN expenses and approved employee requests are paid from the expense custody.
+      // Their cash impact was already recorded when the custody was funded; do not
+      // create a second showroom-cash outflow for the same expense.
+      if (!item || item.createdBy==="AN" || item.requestId || /^(an_expense_|request_)/.test(String(item.id||"")) || !item.id || amount(item.amount)<=0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date||""))) return;
       const vehiclePrep=isVehiclePrepExpense(item);
       const linkedCar=vehiclePrep?(sourceState.cars||[]).find(car=>String(car.id)===String(item.carId)):null;
       output.push({
