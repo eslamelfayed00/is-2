@@ -256,6 +256,7 @@
   };
   let session = null;
   let role = null;
+  let isCashbookOwner = false;
   let state = emptyState();
   let recordId = null;
   let requests = [];
@@ -587,7 +588,12 @@
       const roleResult = await db.rpc("get_my_is_motors_role");
       if (roleResult.error) throw roleResult.error;
       role = roleResult.data;
+      isCashbookOwner = false;
       if (role === "admin") {
+        try {
+          const ownerResult = await db.rpc("get_my_is_motors_owner");
+          if (!ownerResult.error) isCashbookOwner = ownerResult.data === true;
+        } catch (_) { isCashbookOwner = false; }
         configureNavigationForRole("admin");
         await loadAdminState();
         await loadFinancialOperations();
@@ -2004,6 +2010,13 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     window.print();
   }
 
+  function canDeleteCashbookTransaction(tx) {
+    if (!isCashbookOwner || !tx || tx.is_legacy || tx.category === "reversal" || tx.reversal_of) return false;
+    const protectedSources = ["expense","capital","car_cash","car_sale_payment","car_purchase_payment","rental_income","rental_expense","rental_deposit","rental_deposit_refund","finance_commission"];
+    if (protectedSources.includes(String(tx.source_type || ""))) return false;
+    return !financialTransactions.some(row => String(row.reversal_of || "") === String(tx.id));
+  }
+
   function renderCashbook() {
     const month=today().slice(0,7);
     const rows=financialTransactions.slice().sort((a,b)=>String(b.transaction_date||"").localeCompare(String(a.transaction_date||"")));
@@ -2024,7 +2037,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const cards=rows.slice(0,100).map(t=>{
       const car=state.cars.find(c=>String(c.id)===String(t.car_id||""));
       const sign=t.direction==="inflow"?"+":"−";
-      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(t.source_type)?badge("التسوية من قسم التأجير","warn"):(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):"")))+'</div></article>';
+      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(canDeleteCashbookTransaction(t)?'<button class="btn btn-danger btn-small" data-action="delete-financial-transaction" data-id="'+esc(t.id)+'">حذف المعاملة</button>':"")+(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(t.source_type)?badge("التسوية من قسم التأجير","warn"):(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):"")))+'</div></article>';
     }).join("");
     return heading("دفتر الحركة والخزينة","دفتر موحد للمقبوضات والمدفوعات مع الاحتفاظ بالأثر التاريخي.",'<button class="btn btn-primary btn-small" data-action="add-financial-transaction">+ تسجيل حركة</button>')+
       '<div class="kpi-grid">'+kpi("الوارد خلال الشهر",money(inflow),"من أول الشهر","green")+kpi("المنصرف خلال الشهر",money(outflow),"من أول الشهر","red")+kpi("صافي الحركة",money(inflow-outflow),"الوارد ناقص المنصرف",inflow>=outflow?"blue":"red")+kpi("عدد الحركات",monthRows.length,"حركة خلال الشهر","gold")+'</div>'+
@@ -4712,6 +4725,23 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="edit-car-sale")openEditor("carSale",btn.dataset.id);
     else if(action==="add-financial-transaction")openEditor("financialTransactions");
     else if(action==="print-financial-receipt")printFinancialReceipt(btn.dataset.id);
+    else if(action==="delete-financial-transaction"){
+      const tx=financialTransactions.find(item=>String(item.id)===String(btn.dataset.id));
+      if(!isCashbookOwner){toast("حذف المعاملات متاح لمالك النظام فقط.","error");return;}
+      if(!tx){toast("المعاملة غير موجودة.","error");return;}
+      if(!canDeleteCashbookTransaction(tx)){toast("هذه المعاملة مرتبطة بسجل آخر أو بقيد عكسي؛ عالجها من القسم الأصلي حتى تظل الحسابات متطابقة.","error");return;}
+      if(isPeriodLocked(tx.transaction_date)){toast("لا يمكن حذف معاملة داخل فترة مقفلة. أعد فتح الفترة أولاً.","error");return;}
+      if(!confirm("هل أنت متأكد من حذف المعاملة؟ سيتم حذفها من دفتر الحركة وتحديث الأرصدة، مع الاحتفاظ بسجل تدقيق لعملية الحذف."))return;
+      try{
+        const result=await db.rpc("delete_financial_transaction",{p_transaction_id:tx.id});
+        if(result.error)throw result.error;
+        financialTransactions=financialTransactions.filter(item=>String(item.id)!==String(tx.id));
+        const audit=await db.from("audit_logs").select("id,created_at,event_type,entity_type,entity_id,description,before_data,after_data").eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(500);
+        if(!audit.error)auditEntries=audit.data||[];
+        render();
+        toast("تم حذف المعاملة وتحديث الأرصدة بنجاح.","success");
+      }catch(error){toast("تعذر حذف المعاملة: "+(error.message||"خطأ غير معروف"),"error");}
+    }
     else if(action==="reverse-financial-transaction"){
       const tx=financialTransactions.find(item=>String(item.id)===String(btn.dataset.id));
       if(!tx){toast("الحركة غير موجودة.","error");return;}
