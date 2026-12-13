@@ -4519,7 +4519,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const q=await db.rpc("expense_reviewer_add_employee_advance",{p_employee_name:form.elements.employee_name.value.trim(),p_amount:num(form.elements.amount.value),p_date:form.elements.date.value||today(),p_reason:form.elements.reason.value.trim()});
         if(q.error)throw q.error;
         toast("تم تسجيل السلفة في السجل المستقل بنجاح.","success");
-        await loadEmployeeAdvances();render();return;
+        await Promise.all([loadEmployeeAdvances(),loadExpenseWorkspace()]);render();return;
       }else{
         const category=form.elements.category.value;
         const carId=form.elements.car_id.value||null;
