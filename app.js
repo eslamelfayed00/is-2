@@ -757,8 +757,26 @@
       user_id:session.user.id,created_by:session.user.id,source_key:"manual:"+makeId()
     },payload);
     const result=await db.from("financial_transactions").insert(row).select("*").single();
-    if(result.error) throw result.error;
-    financialTransactions.unshift(result.data);
+    if(result.error) {
+      if(result.error.code==="23505" && row.source_key) {
+        const byKey=await db.from("financial_transactions").select("*")
+          .eq("user_id",row.user_id).eq("source_key",row.source_key).maybeSingle();
+        if(!byKey.error && byKey.data) {
+          if(!financialTransactions.some(t=>String(t.id)===String(byKey.data.id))) financialTransactions.unshift(byKey.data);
+          return byKey.data;
+        }
+        if(row.reversal_of) {
+          const byOriginal=await db.from("financial_transactions").select("*")
+            .eq("user_id",row.user_id).eq("reversal_of",row.reversal_of).maybeSingle();
+          if(!byOriginal.error && byOriginal.data) {
+            if(!financialTransactions.some(t=>String(t.id)===String(byOriginal.data.id))) financialTransactions.unshift(byOriginal.data);
+            return byOriginal.data;
+          }
+        }
+      }
+      throw result.error;
+    }
+    if(!financialTransactions.some(t=>String(t.id)===String(result.data.id))) financialTransactions.unshift(result.data);
     return result.data;
   }
 
@@ -771,7 +789,8 @@
       car_id:original.car_id||null,person_name:original.person_name||"",
       description:"عكس حركة "+(original.description||original.category)+" — "+String(reason||"تسوية محاسبية"),
       reference:original.reference||null,source_type:original.source_type||"manual",
-      source_id:original.source_id||original.id,reversal_of:original.id,is_legacy:false
+      source_id:original.source_id||original.id,source_key:"reversal:"+String(original.id),
+      reversal_of:original.id,is_legacy:false
     });
   }
 
@@ -837,8 +856,11 @@
     return output;
   }
 
+  let cashbookSyncQueue = Promise.resolve();
+
   async function syncCashbookWithAppState(sourceState) {
     if(!financialLedgerLoaded || !session || role!=="admin") return;
+    const runSync = async () => {
     const desired=desiredAppCashMovements(sourceState);
     const reversed=new Set(financialTransactions.filter(t=>t.reversal_of).map(t=>String(t.reversal_of)));
     const active=financialTransactions.filter(t=>
@@ -860,9 +882,19 @@
     }
     for(const group of desiredGroups.values()){
       for(const item of group){
-        await insertFinancialTransaction(Object.assign({},item,{source_key:"state:"+item.source_type+":"+item.source_id+":"+makeId()}));
+        const stableKey = [
+          "state",item.source_type,item.source_id,item.direction,item.category,
+          item.transaction_date,amount(item.amount),item.payment_method||"other",String(item.car_id||"")
+        ].join(":");
+        await insertFinancialTransaction(Object.assign({},item,{source_key:stableKey}));
       }
     }
+    };
+    const pending = cashbookSyncQueue.then(runSync,runSync);
+    cashbookSyncQueue = pending.catch(error => {
+      console.warn("cashbook serialized sync failed",error.message);
+    });
+    return pending;
   }
 
   async function writeAuditEvent(event) {
