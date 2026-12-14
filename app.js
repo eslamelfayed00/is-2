@@ -2844,8 +2844,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function compactAnWorkspaceSections(html) {
     let index=0;
-    const sections=html.replace(/<section class="panel section-gap">([\\s\\S]*?)<\\/section>/g,(whole,body)=>{
-      const titleMatch=body.match(/<h3>([\\s\\S]*?)<\\/h3>/i);
+    const sections=html.replace(/<section class="panel section-gap">([\s\S]*?)<\/section>/g,(whole,body)=>{
+      const titleMatch=body.match(/<h3>([\s\S]*?)<\/h3>/i);
       const title=titleMatch?titleMatch[1].replace(/<[^>]*>/g,"").trim():"تفاصيل الحساب";
       const open=index++===0?" open":"";
       return '<details class="panel section-gap an-workspace-section"'+open+'><summary class="an-workspace-summary"><span>'+title+'</span><span class="an-workspace-chevron">⌄</span></summary><div class="an-workspace-section-body">'+body+'</div></details>';
