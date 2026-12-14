@@ -2842,6 +2842,18 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   function expenseCategoryOptions(expenses,selected){const values=[...new Set(expenses.map(x=>String(x.category||"غير مصنف")))].sort();return '<option value="">كل البنود</option>'+values.map(v=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join("");}
   function expenseEmployeeOptions(expenses,selected){const values=[...new Set(expenses.map(expenseEmployeeLabel))].sort();return '<option value="">كل الموظفين</option>'+values.map(v=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join("");}
 
+  function compactAnWorkspaceSections(html) {
+    let index=0;
+    const sections=html.replace(/<section class="panel section-gap">([\\s\\S]*?)<\\/section>/g,(whole,body)=>{
+      const titleMatch=body.match(/<h3>([\\s\\S]*?)<\\/h3>/i);
+      const title=titleMatch?titleMatch[1].replace(/<[^>]*>/g,"").trim():"تفاصيل الحساب";
+      const open=index++===0?" open":"";
+      return '<details class="panel section-gap an-workspace-section"'+open+'><summary class="an-workspace-summary"><span>'+title+'</span><span class="an-workspace-chevron">⌄</span></summary><div class="an-workspace-section-body">'+body+'</div></details>';
+    });
+    const style='<style>.an-workspace-section{padding:0;overflow:hidden}.an-workspace-summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 19px;cursor:pointer;font-weight:700;font-size:15px}.an-workspace-summary::-webkit-details-marker{display:none}.an-workspace-summary:after{content:"";position:absolute}.an-workspace-chevron{font-size:20px;color:var(--muted,#888);transition:transform .2s}.an-workspace-section[open] .an-workspace-chevron{transform:rotate(180deg)}.an-workspace-section-body{padding:0 16px 16px;border-top:1px solid var(--border,#ddd)}.an-workspace-section-body>h3:first-child{display:none}.an-workspace-section-body .section-gap{margin-top:12px}@media(max-width:640px){.an-workspace-summary{padding:15px;font-size:14px}.an-workspace-section-body{padding:0 12px 12px}}</style>';
+    return style+'<div class="an-workspace-accordion">'+sections+'</div>';
+  }
+
   function renderRequests() {
     if(role==="expense_reviewer"&&expenseReviewerTab==="monthlyClosing")return renderExpenseCustodyMonthlyClosing();
     if(role==="expense_reviewer"&&expenseReviewerTab==="advances")return renderEmployeeAdvances();
@@ -2874,7 +2886,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const pendingRequestCards=rows.filter(r=>r.status==="pending").map(requestCard).join("");
     const requestHistoryCards=rows.filter(r=>r.status!=="pending").map(requestCard).join("");
     const movements=(expenseWorkspace.custody_movements||[]).slice(0,12).map(m=>{const positive=m.movement_type==="funding"||m.movement_type==="return";return '<div class="summary-line"><span>'+dateText(m.movement_date)+' · '+esc(m.description)+'</span><strong class="'+(positive?"positive":"negative")+'">'+(positive?"+":"−")+money(m.amount)+'</strong></div>';}).join("");
-    return (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="monthlyClosing">التقفيل الشهري</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
+    const pageHtml = (role==="expense_reviewer"?'<div class="card-actions section-gap"><button class="btn btn-primary btn-small" data-action="advances-tab" data-tab="expenses">المصروفات والعهدة</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="advances">سلف الموظفين</button><button class="btn btn-outline btn-small" data-action="advances-tab" data-tab="monthlyClosing">التقفيل الشهري</button><button class="btn btn-outline btn-small" data-action="enable-an-notifications">تفعيل إشعارات التطبيق</button></div>':"")+heading("إدارة المصروفات والعهدة","AN مسؤول عن تسجيل المصروفات الفعلية ومراجعة طلبات AW. الموافقة تخصم المصروف من العهدة وتضيفه إلى حسابات المعرض.",'<button class="btn btn-outline btn-small" data-action="refresh-requests">تحديث</button>')+
       '<section class="panel section-gap"><h3>ملخص مسؤول العهدة</h3><div class="kpi-grid">'+kpi("رصيد العهدة المتبقي",money(custodyBalance),"المتاح حاليًا بعد المصروفات والسلف",custodyBalance>0?"":"red")+kpi("مصروفات العهدة فقط",money(expenseWorkspace.custody_expenses_total||0),"إجمالي ما اتصرف فعليًا من العهدة دون سلف الموظفين","red")+kpi("مصروفات اليوم",money(todayExpenseTotal),todayExpenseRows.length+" حركة اليوم","")+kpi("إجمالي السلف",money(advancesTotal),"منفصلة عن مصروفات المعرض","")+'</div></section>'+
       (custodyBalance<=expenseCustodyAlertLimit?'<section class="panel section-gap" style="border:1px solid #d97706;background:rgba(217,119,6,.10)"><strong>تنبيه انخفاض رصيد العهدة</strong><p>رصيد العهدة الحالي '+money(custodyBalance)+' وصل إلى حد التنبيه ('+money(expenseCustodyAlertLimit)+') أو أقل.</p></section>':"")+
       '<section class="panel section-gap"><h3>حد تنبيه انخفاض العهدة</h3><div class="form-grid"><label>حد التنبيه بالجنيه<input id="expenseCustodyAlertLimit" type="number" min="0" step="100" value="'+esc(expenseCustodyAlertLimit)+'"></label><div class="full"><button class="btn btn-outline btn-small" type="button" data-action="save-custody-alert-limit">حفظ حد التنبيه</button></div></div><p class="muted">الحد محفوظ على هذا المتصفح.</p></section>'+
@@ -2887,6 +2899,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة ('+shownExpenses.length+' من '+expenses.length+')</h3>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات فعلية مسجلة."))+'</section>'+
       '<section class="panel section-gap"><h3>صندوق الطلبات المعلقة ('+pending+')</h3><p class="muted">راجع كل طلب ثم اعتمده أو ارفضه. عند الرفض سيُطلب منك تسجيل السبب، والطلب المرفوض يظل محفوظًا في سجل المراجعة.</p>'+(pendingRequestCards?'<div class="data-list">'+pendingRequestCards+'</div>':empty("لا توجد طلبات معلقة حاليًا."))+'</section>'+
       '<section class="panel section-gap"><h3>سجل الطلبات السابقة ('+(allRequests.length-pending)+')</h3>'+(requestHistoryCards?'<div class="data-list">'+requestHistoryCards+'</div>':empty("لا توجد طلبات سابقة."))+'</section>';
+    return role==="expense_reviewer" ? compactAnWorkspaceSections(pageHtml) : pageHtml;
   }
 
 
