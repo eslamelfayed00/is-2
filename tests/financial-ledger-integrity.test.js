@@ -29,9 +29,9 @@ test("cashbook exposes a read-only integrity report for missing, extra, duplicat
 
 
 test("a later partial purchase payment does not hide the original purchase payment", () => {
-  const match = source.match(/function desiredAppCashMovements\(sourceState\) \{[\\s\\S]*?\n  \}/);
+  const match = source.match(/function desiredAppCashMovements\(sourceState\) \{[\s\S]*?\n  \}/);
   assert.ok(match, "desiredAppCashMovements is present");
-  const fn = new Function("sourceState", "financialTransactions", "amount", "session", "dbPaymentMethod", "isVehiclePrepExpense", "isSoldCar", "return (" + match[0].replace(/^function desiredAppCashMovements\(sourceState\) /, "function ") + ")(sourceState)");
+  const fn = new Function("sourceState", "financialTransactions", "amount", "session", "dbPaymentMethod", "isVehiclePrepExpense", "isSoldCar", "return (" + match[0] + ")(sourceState)");
   const car = { id: "car-1", date: "2026-12-08", model: "Dabbaba", purchaseInitialPayment: 1170000, purchasePaymentMethod: "نقداً" };
   const laterPayment = { id: "later", car_id: "car-1", category: "car_purchase", direction: "outflow", source_type: "car_purchase", transaction_date: "2026-12-14", amount: 5000 };
   const reversedOriginal = { id: "original", car_id: "car-1", category: "car_purchase", direction: "outflow", source_type: "car_purchase_payment", source_id: "car-1", transaction_date: "2026-12-08", amount: 1170000 };
