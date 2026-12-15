@@ -39,3 +39,18 @@ test("a later partial purchase payment does not hide the original purchase payme
   const result = fn({ cars: [car], expenses: [], capital: [] }, [laterPayment, reversedOriginal, reversal], value => Number(value) || 0, { user: { id: "user-1" } }, value => value, () => false, () => false);
   assert.ok(result.some(item => item.source_type === "car_purchase_payment" && item.source_id === "car-1" && item.amount === 1170000));
 });
+
+
+test("sync mode restores the initial purchase payment even when later partial payments exist", () => {
+  const match = source.match(/function desiredAppCashMovements\(sourceState(?:, options)?\) \{[\s\S]*?\n  \}/);
+  assert.ok(match, "desiredAppCashMovements is present");
+  const fn = new Function("sourceState", "financialTransactions", "amount", "session", "dbPaymentMethod", "isVehiclePrepExpense", "isSoldCar", "return (" + match[0] + ")(sourceState)");
+  const car = { id: "car-1", date: "2026-12-08", model: "Dabbaba", purchaseInitialPayment: 1170000, purchasePaymentMethod: "نقداً" };
+  const laterPayment = { id: "later", car_id: "car-1", category: "car_purchase", direction: "outflow", source_type: "car_purchase", transaction_date: "2026-12-14", amount: 5000 };
+  const original = { id: "original", car_id: "car-1", category: "car_purchase", direction: "outflow", source_type: "car_purchase_payment", source_id: "car-1", transaction_date: "2026-12-08", amount: 1170000 };
+  const originalReversal = { id: "original-reversal", reversal_of: "original", direction: "inflow", amount: 1170000 };
+  const replacement = { id: "replacement", car_id: "car-1", category: "car_purchase", direction: "outflow", source_type: "car_purchase_payment", source_id: "car-1", transaction_date: "2026-12-08", amount: 1170000 };
+  const replacementReversal = { id: "replacement-reversal", reversal_of: "replacement", direction: "inflow", amount: 1170000 };
+  const result = fn({ cars: [car], expenses: [], capital: [] }, [laterPayment, original, originalReversal, replacement, replacementReversal], value => Number(value) || 0, { user: { id: "user-1" } }, value => value, () => false, () => false);
+  assert.ok(result.some(item => item.source_type === "car_purchase_payment" && item.source_id === "car-1" && item.amount === 1170000));
+});
