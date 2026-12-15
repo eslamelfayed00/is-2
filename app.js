@@ -2096,6 +2096,42 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     return true;
   }
 
+  function financialLedgerIntegrityReport() {
+    const desired=desiredAppCashMovements(state);
+    const reversedIds=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
+    const active=financialTransactions.filter(tx=>
+      ["expense","capital","car_cash","car_sale_payment","car_purchase_payment"].includes(tx.source_type) &&
+      tx.category!=="reversal" && !reversedIds.has(String(tx.id))
+    );
+    const unmatched=active.slice();
+    const missing=[];
+    desired.forEach(item=>{
+      const index=unmatched.findIndex(tx=>
+        String(tx.source_type)===String(item.source_type) &&
+        String(tx.source_id)===String(item.source_id) &&
+        sameSourceMovement(tx,item)
+      );
+      if(index>=0) unmatched.splice(index,1);
+      else missing.push(item);
+    });
+    const activeKeys=new Map();
+    active.forEach(tx=>{
+      if(!tx.source_key)return;
+      activeKeys.set(String(tx.source_key),(activeKeys.get(String(tx.source_key))||0)+1);
+    });
+    const duplicateKeys=[...activeKeys.values()].filter(count=>count>1).length;
+    const byId=new Map(financialTransactions.map(tx=>[String(tx.id),tx]));
+    const reversalIssues=financialTransactions.filter(tx=>{
+      if(!tx.reversal_of)return false;
+      const original=byId.get(String(tx.reversal_of));
+      return !original || tx.direction===original.direction ||
+        Math.abs(amount(tx.amount)-amount(original.amount))>=0.0001;
+    }).length;
+    return {missing:missing.length,extra:unmatched.length,duplicateKeys,reversalIssues,
+      details:missing.slice(0,5).map(item=>"حركة ناقصة: "+(item.description||item.source_type)+" — "+money(item.amount))
+        .concat(unmatched.slice(0,5).map(item=>"حركة زائدة أو غير مطابقة: "+(item.description||item.source_type)+" — "+money(item.amount)))};
+  }
+
   function renderCashbook() {
     const month=today().slice(0,7);
     const rows=financialTransactions.slice().sort((a,b)=>String(b.transaction_date||"").localeCompare(String(a.transaction_date||"")));
@@ -2111,6 +2147,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const opening=reconciliation?amount(reconciliation.opening_cash):(previous?amount(previous.counted_cash)+cashSincePrevious:0);
     const expected=reconciliation?amount(reconciliation.expected_cash):opening+daily.cashIn-daily.cashOut;
     const reimbursablePanel="";
+    const integrity=financialLedgerIntegrityReport();
+    const integrityCount=integrity.missing+integrity.extra+integrity.duplicateKeys+integrity.reversalIssues;
+    const integrityPanel='<section class="panel section-gap"><div class="section-title-row"><div><h3>فحص سلامة دفتر الحركة</h3><p class="panel-note">مطابقة السجلات المصدرية مع الحركات النشطة، وفحص التكرار والقيود العكسية. الفحص للقراءة فقط ولا يغيّر أي رصيد.</p></div>'+badge(integrityCount===0?"لا توجد فروق مكتشفة":"يحتاج مراجعة",integrityCount===0?"ok":"warn")+'</div><div class="dashboard-info-strip"><span>حركات ناقصة: <b class="'+(integrity.missing?"negative":"positive")+'">'+integrity.missing+'</b></span><span>حركات زائدة/غير مطابقة: <b class="'+(integrity.extra?"negative":"positive")+'">'+integrity.extra+'</b></span><span>مفاتيح مكررة: <b class="'+(integrity.duplicateKeys?"negative":"positive")+'">'+integrity.duplicateKeys+'</b></span><span>قيود عكسية غير سليمة: <b class="'+(integrity.reversalIssues?"negative":"positive")+'">'+integrity.reversalIssues+'</b></span></div>'+(integrity.details.length?'<ul class="panel-note">'+integrity.details.map(line=>'<li>'+esc(line)+'</li>').join("")+'</ul>':'<p class="panel-note">كل السجلات المصدرية التي فُحصت لها حركة نشطة مطابقة، ولم يُكتشف تكرار بمفتاح المصدر أو عكس غير سليم.</p>')+'</section>';
     const cards=rows.slice(0,500).map(t=>{
       const car=state.cars.find(c=>String(c.id)===String(t.car_id||""));
       const sign=t.direction==="inflow"?"+":"−";
@@ -2124,6 +2163,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       (reconciliation?'<div class="summary-line section-gap"><span>فرق المطابقة</span><strong class="'+(Math.abs(amount(reconciliation.cash_difference))<0.005?"positive":"negative")+'">'+money(reconciliation.cash_difference)+'</strong></div>':"")+
       '<div class="page-actions section-gap"><button class="btn btn-primary btn-small" data-action="save-reconciliation">حفظ مطابقة اليوم</button></div></section>'+
       reimbursablePanel+
+      integrityPanel+
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>الحركات الأخيرة</h3><p class="panel-note">أحدث 100 حركة محفوظة في الدفتر المالي.</p></div>'+badge(financialTransactions.length+" حركة","gold")+'</div>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد حركات مالية بعد."))+'</section>';
   }
   async function saveCashReconciliation() {
