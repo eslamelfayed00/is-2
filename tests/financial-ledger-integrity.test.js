@@ -42,7 +42,7 @@ test("a later partial purchase payment does not hide the original purchase payme
 
 
 test("sync mode restores the initial purchase payment even when later partial payments exist", () => {
-  const match = source.match(/function desiredAppCashMovements\\(sourceState(?:, options)?\\) \\{[\\s\\S]*?\\n  \\}/);
+  const match = source.match(/function desiredAppCashMovements\(sourceState(?:, options)?\) \{[\s\S]*?\n  \}/);
   assert.ok(match, "desiredAppCashMovements is present");
   const fn = new Function("sourceState", "financialTransactions", "amount", "session", "dbPaymentMethod", "isVehiclePrepExpense", "isSoldCar", "return (" + match[0] + ")(sourceState)");
   const car = { id: "car-1", date: "2026-12-08", model: "Dabbaba", purchaseInitialPayment: 1170000, purchasePaymentMethod: "نقداً" };
