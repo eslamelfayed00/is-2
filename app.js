@@ -831,7 +831,7 @@
     });
   }
 
-  function desiredAppCashMovements(sourceState) {
+  function desiredAppCashMovements(sourceState, options) {
     const output=[];
     (sourceState.expenses||[]).forEach(item=>{
       // AN expenses and approved employee requests are paid from the expense custody.
@@ -847,7 +847,7 @@
         reference:item.receiptNo||"",source_type:"expense",source_id:String(item.id),is_legacy:false
       });
     });
-    (sourceState.cars||[]).filter(car=>amount(car.purchaseInitialPayment)>0 && car.id && /^\d{4}-\d{2}-\d{2}$/.test(String(car.date||"")) && !financialTransactions.some(tx=>String(tx.car_id||"")===String(car.id)&&tx.category==="car_purchase"&&tx.direction==="outflow"&&tx.source_type!=="car_purchase_payment"&&!financialTransactions.some(rev=>String(rev.reversal_of||"")===String(tx.id))&&tx.transaction_date===car.date&&Math.abs(amount(tx.amount)-amount(car.purchaseInitialPayment))<0.0001)).forEach(car=>{
+    (sourceState.cars||[]).filter(car=>amount(car.purchaseInitialPayment)>0 && car.id && /^\d{4}-\d{2}-\d{2}$/.test(String(car.date||"")) && !financialTransactions.some(tx=>String(tx.car_id||"")===String(car.id)&&tx.category==="car_purchase"&&tx.direction==="outflow"&&tx.source_type!=="car_purchase_payment"&&!financialTransactions.some(rev=>String(rev.reversal_of||"")===String(tx.id))&&(!(options&&options.integrityCheck)||(tx.transaction_date===car.date&&Math.abs(amount(tx.amount)-amount(car.purchaseInitialPayment))<0.0001)))).forEach(car=>{
       output.push({user_id:session.user.id,transaction_date:car.date,direction:"outflow",category:"car_purchase",payment_method:dbPaymentMethod(car.purchasePaymentMethod||"نقداً"),amount:amount(car.purchaseInitialPayment),car_id:String(car.id),person_name:car.sellerName||"بائع السيارة",description:"الدفعة عند كتابة عقد شراء السيارة "+String(car.model||""),reference:"",source_type:"car_purchase_payment",source_id:String(car.id),is_legacy:false});
     });
     (sourceState.cars||[]).filter(car=>isSoldCar(car) && amount(car.salePrice)>0 && car.id).forEach(car=>{
@@ -2097,7 +2097,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function financialLedgerIntegrityReport() {
-    const desired=desiredAppCashMovements(state);
+    const desired=desiredAppCashMovements(state,{integrityCheck:true});
     const reversedIds=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
     const active=financialTransactions.filter(tx=>
       ["expense","capital","car_cash","car_sale_payment","car_purchase_payment"].includes(tx.source_type) &&
