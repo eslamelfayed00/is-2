@@ -763,8 +763,44 @@
         const byKey=await db.from("financial_transactions").select("*")
           .eq("user_id",row.user_id).eq("source_key",row.source_key).maybeSingle();
         if(!byKey.error && byKey.data) {
-          if(!financialTransactions.some(t=>String(t.id)===String(byKey.data.id))) financialTransactions.unshift(byKey.data);
-          return byKey.data;
+          const existingReversal=await db.from("financial_transactions").select("id")
+            .eq("user_id",row.user_id).eq("reversal_of",byKey.data.id).maybeSingle();
+          if(existingReversal.error) throw existingReversal.error;
+          if(!existingReversal.data) {
+            if(!financialTransactions.some(t=>String(t.id)===String(byKey.data.id))) financialTransactions.unshift(byKey.data);
+            return byKey.data;
+          }
+          // The original key belongs to a transaction that has already been reversed.
+          // Reuse an active replacement if one exists; otherwise create a new immutable entry.
+          if(row.source_type && row.source_id) {
+            const related=await db.from("financial_transactions").select("id,source_key")
+              .eq("user_id",row.user_id).eq("source_type",row.source_type).eq("source_id",row.source_id);
+            if(related.error) throw related.error;
+            const candidates=(related.data||[]).filter(t=>
+              String(t.source_key||"")===String(row.source_key) ||
+              String(t.source_key||"").startsWith(String(row.source_key)+":replacement:")
+            );
+            const candidateIds=candidates.map(t=>String(t.id));
+            if(candidateIds.length) {
+              const reversals=await db.from("financial_transactions").select("reversal_of")
+                .eq("user_id",row.user_id).in("reversal_of",candidateIds);
+              if(reversals.error) throw reversals.error;
+              const reversedIds=new Set((reversals.data||[]).map(t=>String(t.reversal_of)));
+              const activeReplacement=candidates.find(t=>!reversedIds.has(String(t.id)));
+              if(activeReplacement) {
+                const full=await db.from("financial_transactions").select("*")
+                  .eq("user_id",row.user_id).eq("id",activeReplacement.id).single();
+                if(full.error) throw full.error;
+                if(!financialTransactions.some(t=>String(t.id)===String(full.data.id))) financialTransactions.unshift(full.data);
+                return full.data;
+              }
+            }
+          }
+          row.source_key=String(row.source_key)+":replacement:"+makeId();
+          const restored=await db.from("financial_transactions").insert(row).select("*").single();
+          if(restored.error) throw restored.error;
+          if(!financialTransactions.some(t=>String(t.id)===String(restored.data.id))) financialTransactions.unshift(restored.data);
+          return restored.data;
         }
         if(row.reversal_of) {
           const byOriginal=await db.from("financial_transactions").select("*")
