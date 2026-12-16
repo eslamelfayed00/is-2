@@ -4980,6 +4980,60 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="reopen-year")await reopenAnnualPeriod();
     else if(action==="print")window.print();
   });
+
+  // Global contextual previews: show a concise hint on hover/focus, and on touch tap.
+  (function installGlobalPreviews(){
+    if(document.getElementById("globalInfoPreview")) return;
+    const tip=document.createElement("div");
+    tip.id="globalInfoPreview";
+    tip.className="global-info-preview";
+    tip.setAttribute("role","tooltip");
+    tip.hidden=true;
+    document.body.appendChild(tip);
+    let active=null, hideTimer=null;
+    function previewText(el){
+      const explicit=el.getAttribute("data-tooltip")||el.getAttribute("title")||el.getAttribute("aria-description");
+      if(explicit) return explicit.trim();
+      if(el.matches("summary")){
+        const box=el.closest("details");
+        const body=box&&box.querySelector(":scope > :not(summary)");
+        return body?(body.innerText||body.textContent||"").trim().slice(0,420):"اضغط لعرض التفاصيل.";
+      }
+      const label=el.closest("label");
+      if(label){
+        const hint=label.querySelector(".field-hint");
+        if(hint) return (hint.innerText||hint.textContent||"").trim().slice(0,420);
+      }
+      return "";
+    }
+    function show(el){
+      const message=previewText(el);
+      if(!message) return;
+      clearTimeout(hideTimer); active=el;
+      tip.textContent=message; tip.hidden=false;
+      const r=el.getBoundingClientRect();
+      const width=Math.min(300,window.innerWidth-24);
+      tip.style.maxWidth=width+"px";
+      const left=Math.max(12,Math.min(window.innerWidth-width-12,r.left+(r.width-width)/2));
+      const top=(r.bottom+tip.offsetHeight+14<window.innerHeight)?r.bottom+8:Math.max(12,r.top-tip.offsetHeight-8);
+      tip.style.left=left+"px"; tip.style.top=top+"px";
+    }
+    function hide(){hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},120);}
+    const selector='[data-tooltip],[title],[aria-description],summary,label:has(.field-hint)';
+    document.addEventListener("pointerover",e=>{const el=e.target.closest(selector);if(el&&e.pointerType!=="touch")show(el);});
+    document.addEventListener("pointerout",e=>{if(active&&e.target.closest(selector)===active)hide();});
+    document.addEventListener("focusin",e=>{const el=e.target.closest(selector);if(el)show(el);});
+    document.addEventListener("focusout",hide);
+    document.addEventListener("click",e=>{
+      if(e.pointerType==="touch"||("ontouchstart" in window)){
+        const el=e.target.closest(selector);
+        if(el){if(active===el&&!tip.hidden)hide();else show(el);}
+      }
+    },true);
+    window.addEventListener("scroll",hide,true);
+    window.addEventListener("resize",hide);
+  })();
+
   $("expenseRequestForm").addEventListener("submit",submitEmployeeExpense);
 
   db.auth.onAuthStateChange((event,authSession)=>{
