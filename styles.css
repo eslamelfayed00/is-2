@@ -956,3 +956,8 @@ html[dir="ltr"] .receipt-signatures{text-align:center}
 .smart-preview-item span{color:rgba(255,255,255,.75)}
 [data-preview-kind]{cursor:help}
 @media(max-width:700px){.smart-data-preview{max-width:calc(100vw - 20px);max-height:38vh;padding:10px 12px}.smart-preview-grid{grid-template-columns:1fr}}
+
+.expense-month-navigator{display:flex;align-items:end;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px 0 18px}
+.expense-month-current{display:grid;gap:6px;min-width:190px;text-align:center;font-size:13px;color:var(--muted,#777)}
+.expense-month-current input{width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--border,#d8dce2);border-radius:10px;background:var(--surface,#fff);color:var(--text,inherit);font:inherit;text-align:center}
+@media(max-width:520px){.expense-month-navigator{display:grid;grid-template-columns:1fr 1fr}.expense-month-current{grid-column:1/-1;grid-row:1;min-width:0}.expense-month-navigator button{width:100%}}
