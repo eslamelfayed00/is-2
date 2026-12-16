@@ -1532,7 +1532,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     return '<div class="page-heading"><div><h2>' + esc(title) + '</h2><p>' + esc(subtitle || "") + '</p></div><div class="page-actions">' + (action || "") + '</div></div>';
   }
   function kpi(label,value,hint,cls) {
-    return '<div class="kpi" data-preview-kind="kpi" data-preview-label="' + esc(label) + '" tabindex="0"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="hint">' + esc(hint || "") + '</div></div>';
+    const previewLabels=new Set(["إيرادات المبيعات","المبالغ المتبقية","متبقي السيارات","الذمم المستحقة لنا"]);
+    const preview=previewLabels.has(String(label||""));
+    return '<div class="kpi"' + (preview?' data-preview-kind="kpi" data-preview-label="' + esc(label) + '" tabindex="0"':'') + '><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="hint">' + esc(hint || "") + '</div></div>';
   }
   function empty(label) { return '<div class="empty-state">' + esc(label) + '</div>'; }
   function carPurchaseRemaining(car) {
@@ -1563,11 +1565,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   function expenseCard(e) {
     const car=(state.cars||[]).find(item=>String(item.id)===String(e.carId||""));
     const linkedPrep=isVehiclePrepExpense(e);
-    return '<article class="data-card" data-preview-kind="expense" data-preview-id="' + esc(e.id) + '" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">' + esc(e.description || e.category || "مصروف") + '</div><div class="data-card-sub">' + esc(e.category || "عام") + ' · ' + dateText(e.date) + '</div></div>' + badge(e.paymentMethod || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong class="negative">' + money(e.amount) + '</strong></div><div class="data-cell"><span>المستلم / المورد</span><strong>' + esc(e.recipient || "—") + '</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>' + esc(e.paymentMethod || "—") + '</strong></div>' + (car?'<div class="data-cell"><span>السيارة المرتبطة</span><strong>'+esc(car.model||"—")+'</strong></div>':'') + (linkedPrep?'<div class="data-cell"><span>أضيف إلى تكلفة تجهيز السيارة</span><strong class="positive">'+money(e.carPrepApplied)+'</strong></div>':'') + '<div class="data-cell"><span>ملاحظات</span><strong>' + esc(e.notes || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="expenses" data-id="' + esc(e.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="expenses" data-id="' + esc(e.id) + '">حذف</button></div></article>';
+    return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(e.description || e.category || "مصروف") + '</div><div class="data-card-sub">' + esc(e.category || "عام") + ' · ' + dateText(e.date) + '</div></div>' + badge(e.paymentMethod || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong class="negative">' + money(e.amount) + '</strong></div><div class="data-cell"><span>المستلم / المورد</span><strong>' + esc(e.recipient || "—") + '</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>' + esc(e.paymentMethod || "—") + '</strong></div>' + (car?'<div class="data-cell"><span>السيارة المرتبطة</span><strong>'+esc(car.model||"—")+'</strong></div>':'') + (linkedPrep?'<div class="data-cell"><span>أضيف إلى تكلفة تجهيز السيارة</span><strong class="positive">'+money(e.carPrepApplied)+'</strong></div>':'') + '<div class="data-cell"><span>ملاحظات</span><strong>' + esc(e.notes || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="expenses" data-id="' + esc(e.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="expenses" data-id="' + esc(e.id) + '">حذف</button></div></article>';
   }
   function debtCard(d) {
     const rem = debtRemaining(d);
-    return '<article class="data-card" data-preview-kind="debt" data-preview-id="' + esc(d.id) + '" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">' + esc(d.partyName || "جهة غير محددة") + '</div><div class="data-card-sub">' + esc(d.description || "") + ' · استحقاق ' + dateText(d.dueDate) + '</div></div>' + badge(d.status || "قيد المتابعة", d.status==="متأخر"?"warn":(rem===0?"ok":"gold")) + '</div><div class="data-card-grid"><div class="data-cell"><span>الإجمالي</span><strong>' + money(d.totalAmount) + '</strong></div><div class="data-cell"><span>المسدد</span><strong class="positive">' + money(d.paidAmount) + '</strong></div><div class="data-cell"><span>المتبقي</span><strong class="' + (rem>0?"negative":"positive") + '">' + money(rem) + '</strong></div><div class="data-cell"><span>الطبيعة</span><strong>' + esc(d.nature || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="debts" data-id="' + esc(d.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="debts" data-id="' + esc(d.id) + '">حذف</button></div></article>';
+    return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(d.partyName || "جهة غير محددة") + '</div><div class="data-card-sub">' + esc(d.description || "") + ' · استحقاق ' + dateText(d.dueDate) + '</div></div>' + badge(d.status || "قيد المتابعة", d.status==="متأخر"?"warn":(rem===0?"ok":"gold")) + '</div><div class="data-card-grid"><div class="data-cell"><span>الإجمالي</span><strong>' + money(d.totalAmount) + '</strong></div><div class="data-cell"><span>المسدد</span><strong class="positive">' + money(d.paidAmount) + '</strong></div><div class="data-cell"><span>المتبقي</span><strong class="' + (rem>0?"negative":"positive") + '">' + money(rem) + '</strong></div><div class="data-cell"><span>الطبيعة</span><strong>' + esc(d.nature || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="debts" data-id="' + esc(d.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="debts" data-id="' + esc(d.id) + '">حذف</button></div></article>';
   }
   function capitalCard(c) {
     const profitLoss = amount(c.profitLossAmount);
@@ -1580,7 +1582,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const actions = linked
       ? '<div class="card-actions"><span class="panel-note">قيد مرتبط بحركة سيارة أو شريك؛ يتم تعديله من السجل الأصلي للحفاظ على تطابق الدفاتر.</span></div>'
       : '<div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="capital" data-id="' + esc(c.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="capital" data-id="' + esc(c.id) + '">حذف</button></div>';
-    return '<article class="data-card" data-preview-kind="capital" data-preview-id="' + esc(c.id) + '" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">' + esc(c.partner || "شريك غير محدد") + '</div><div class="data-card-sub">' + esc(c.movementType || "حركة مالية") + ' · ' + dateText(c.date) + '</div></div>' + badge(c.method || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>داخل</span><strong class="positive">' + money(c.deposited) + '</strong></div><div class="data-cell"><span>خارج</span><strong class="negative">' + money(c.withdrawn) + '</strong></div>' + profitLossInfo + '<div class="data-cell"><span>صافي الحركة</span><strong class="' + (net >= 0 ? 'positive' : 'negative') + '">' + money(net) + '</strong></div><div class="data-cell"><span>رقم الإيصال</span><strong>' + esc(c.receiptNo || "—") + '</strong></div></div>' + actions + '</article>';
+    return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(c.partner || "شريك غير محدد") + '</div><div class="data-card-sub">' + esc(c.movementType || "حركة مالية") + ' · ' + dateText(c.date) + '</div></div>' + badge(c.method || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>داخل</span><strong class="positive">' + money(c.deposited) + '</strong></div><div class="data-cell"><span>خارج</span><strong class="negative">' + money(c.withdrawn) + '</strong></div>' + profitLossInfo + '<div class="data-cell"><span>صافي الحركة</span><strong class="' + (net >= 0 ? 'positive' : 'negative') + '">' + money(net) + '</strong></div><div class="data-cell"><span>رقم الإيصال</span><strong>' + esc(c.receiptNo || "—") + '</strong></div></div>' + actions + '</article>';
   }
 
 
@@ -5000,64 +5002,36 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     };
     function carPreview(car){
       if(!car)return "";
-      const sold=isSoldCar(car),purchaseLeft=sold?0:carPurchaseRemaining(car);
-      const rows=[
-        line("السيارة",car.model||"سيارة بدون اسم"),
+      // Only show information that is not already visible on the car card.
+      const extra=[
         line("رقم الشاسيه",car.chassis),
-        line("الحالة",car.status||(sold?"مباعة":"متاحة للبيع")),
-        line("البائع / المالك",car.sellerName||"غير مسجل"),
-        line("هاتف البائع",car.sellerPhone),
-        line("المشتري",car.customer||"غير مسجل"),
         line("هاتف المشتري",car.phone),
-        moneyLine("سعر الشراء",car.purchasePrice),
-        moneyLine("تكلفة التجهيز",car.prepCost),
-        moneyLine("المدفوع للبائع",Math.max(0,amount(car.purchasePrice)-purchaseLeft)),
-        moneyLine("المتبقي للبائع",purchaseLeft),
-        moneyLine("سعر البيع",car.salePrice),
-        moneyLine("المحصل من المشتري",sold?carPaid(car):0),
-        moneyLine("المتبقي على المشتري",sold?carRemaining(car):0),
-        line("تاريخ الشراء",car.date),
-        line("تاريخ البيع",car.saleDate),
-        line("السمسار",car.brokerName),
-        line("رقم السمسار",car.brokerPhone),
-        line("ملاحظات",car.notes)
+        line("عنوان البائع",car.sellerAddress),
+        line("ملاحظات الشراء",car.purchaseNotes),
+        line("ملاحظات البيع",car.notes)
       ].filter(Boolean).join("");
-      return '<div class="smart-preview-title">'+esc(car.model||"تفاصيل السيارة")+'</div><div class="smart-preview-grid">'+rows+'</div>';
+      if(!extra)return "";
+      return '<div class="smart-preview-title">تفاصيل إضافية · '+esc(car.model||"السيارة")+'</div><div class="smart-preview-grid">'+extra+'</div>';
     }
     function kpiPreview(label){
-      const m=metrics(),sold=(state.cars||[]).filter(isSoldCar),inventory=(state.cars||[]).filter(c=>!isSoldCar(c));
-      if(label==="إيرادات المبيعات"||label==="إيرادات البيع"||label==="إيرادات السنة"){
-        return '<div class="smart-preview-title">السيارات المسجلة كمباعة ('+sold.length+')</div>'+list("تفاصيل المبيعات",sold,(c)=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+'</b><span>المشتري: '+esc(c.customer||"غير مسجل")+'</span><span>البيع: '+money(c.salePrice)+' · المحصل: '+money(carPaid(c))+' · المتبقي: '+money(carRemaining(c))+'</span></div>',10)+line("إجمالي إيرادات البيع",m.sales);
+      const sold=(state.cars||[]).filter(isSoldCar);
+      const debts=(state.debts||[]).filter(d=>String(d.nature||"").includes("لنا")&&debtRemaining(d)>0);
+      const carsWithBalance=sold.filter(c=>carRemaining(c)>0);
+      if(label==="إيرادات المبيعات"){
+        return '<div class="smart-preview-title">السيارات المسجلة كمباعة ('+sold.length+')</div>'+list("تفاصيل السيارات",sold,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+'</b><span>المشتري: '+esc(c.customer||"غير مسجل")+'</span><span>سعر البيع '+money(c.salePrice)+' · المحصل '+money(carPaid(c))+' · المتبقي '+money(carRemaining(c))+'</span></div>',12);
       }
-      if(label.includes("مجمل ربح")){
-        return '<div class="smart-preview-title">مصدر مجمل الربح</div>'+list("السيارات المباعة",sold,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+'</b><span>بيع '+money(c.salePrice)+' − تكلفة '+money(amount(c.purchasePrice)+amount(c.prepCost))+' = '+money(amount(c.salePrice)-amount(c.purchasePrice)-amount(c.prepCost))+'</span></div>',8)+moneyLine("الإجمالي",m.grossProfit);
+      if(label==="المبالغ المتبقية"){
+        const totalCars=carsWithBalance.reduce((s,c)=>s+carRemaining(c),0);
+        const totalDebts=debts.reduce((s,d)=>s+debtRemaining(d),0);
+        return '<div class="smart-preview-title">تفاصيل المبالغ المتبقية</div>'+list("سيارات عليها مبالغ متبقية · "+money(totalCars),carsWithBalance,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+' · '+esc(c.customer||"بدون عميل")+'</b><span>إجمالي البيع '+money(c.salePrice)+' · المحصل '+money(carPaid(c))+' · المتبقي '+money(carRemaining(c))+'</span></div>',12)+list("الذمم المستحقة لنا · "+money(totalDebts),debts,d=>'<div class="smart-preview-item"><b>'+esc(d.partyName||"جهة")+'</b><span>'+esc(d.description||"")+' · إجمالي '+money(d.totalAmount)+' · مسدد '+money(d.paidAmount)+' · متبقي '+money(debtRemaining(d))+'</span></div>',10);
       }
-      if(label.includes("مصروفات")){
-        const rows=(state.expenses||[]).slice().sort((a,b)=>amount(b.amount)-amount(a.amount));
-        return '<div class="smart-preview-title">المصروفات المسجلة ('+rows.length+')</div>'+list("أحدث / أعلى المصروفات",rows,e=>'<div class="smart-preview-item"><b>'+esc(e.description||e.category||"مصروف")+'</b><span>'+esc(e.recipient||"جهة غير محددة")+' · '+dateText(e.date)+'</span><span>'+money(e.amount)+'</span></div>',8)+moneyLine("إجمالي المصروفات",m.expenses);
+      if(label==="متبقي السيارات"){
+        return '<div class="smart-preview-title">السيارات التي عليها مبالغ متبقية ('+carsWithBalance.length+')</div>'+list("تفاصيل السيارات",carsWithBalance,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+' · '+esc(c.customer||"بدون عميل")+'</b><span>المتبقي '+money(carRemaining(c))+'</span></div>',12);
       }
-      if(label.includes("المتبقي")||label.includes("مستحق")){
-        const cars=sold.filter(c=>carRemaining(c)>0);
-        const debts=(state.debts||[]).filter(d=>String(d.nature||"").includes("لنا")&&debtRemaining(d)>0);
-        return '<div class="smart-preview-title">تفاصيل المبالغ المستحقة</div>'+list("متبقي السيارات",cars,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+' · '+esc(c.customer||"بدون عميل")+'</b><span>المتبقي '+money(carRemaining(c))+'</span></div>',8)+list("الذمم المستحقة",debts,d=>'<div class="smart-preview-item"><b>'+esc(d.partyName||"جهة")+'</b><span>'+esc(d.description||"")+' · '+money(debtRemaining(d))+'</span></div>',6);
+      if(label==="الذمم المستحقة لنا"){
+        return '<div class="smart-preview-title">الذمم المستحقة للمعرض ('+debts.length+')</div>'+list("تفاصيل الذمم",debts,d=>'<div class="smart-preview-item"><b>'+esc(d.partyName||"جهة")+'</b><span>'+esc(d.description||"")+' · إجمالي '+money(d.totalAmount)+' · مسدد '+money(d.paidAmount)+' · متبقي '+money(debtRemaining(d))+'</span></div>',12);
       }
-      if(label.includes("السيولة")||label.includes("الخزينة")){
-        const f=purchasingFundsSummary();
-        return '<div class="smart-preview-title">تفاصيل السيولة</div>'+line("المتاح لشراء السيارات",money(f.availableForPurchase))+line("رصيد الخزينة",money(f.cash))+line("صافي البنك",money(f.bankTransfers))+line("الشيكات (غير مضافة)",money(f.checks));
-      }
-      if(label.includes("عمولات")){
-        const rows=(state.financeCommissions||[]).filter(x=>x.status!=="cancelled");
-        return '<div class="smart-preview-title">عمولات التمويل والوساطة</div>'+list("عمولات التمويل",rows,x=>'<div class="smart-preview-item"><b>'+esc(x.provider||"جهة التمويل")+' · '+esc(x.customer||"")+'</b><span>'+esc(x.vehicle||"")+' · مستحق '+money(x.commissionAmount)+' · متبقي '+money(fcLeft(x))+'</span></div>',8)+line("صافي عمولات الوساطة",m.commissionNet);
-      }
-      if(label.includes("الوارد خلال الشهر")||label.includes("المنصرف خلال الشهر")||label.includes("صافي الحركة")||label.includes("عدد الحركات")){
-        const month=today().slice(0,7),all=financialTransactions.filter(tx=>String(tx.transaction_date||"").startsWith(month));
-        const selected=label.includes("الوارد")?all.filter(tx=>tx.direction==="inflow"):label.includes("المنصرف")?all.filter(tx=>tx.direction==="outflow"):all;
-        return '<div class="smart-preview-title">حركات دفتر الخزينة خلال الشهر ('+selected.length+')</div>'+list("تفاصيل الحركات",selected,tx=>'<div class="smart-preview-item"><b>'+esc(transactionCategoryLabel(tx.category,tx.source_type,tx.direction))+' · '+money(tx.amount)+'</b><span>'+dateText(tx.transaction_date)+' · '+esc(tx.person_name||"بدون اسم")+'</span><span>'+esc(tx.description||"")+'</span></div>',10);
-      }
-      if(label.includes("سيارات")){
-        return '<div class="smart-preview-title">ملخص السيارات</div>'+line("إجمالي السيارات",m.cars)+line("قيد البيع",m.inventory)+line("مباعة",m.sold)+line("تكلفة الشراء والتجهيز",money(m.purchase))+list("سيارات المخزون",inventory,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+'</b><span>البائع: '+esc(c.sellerName||"غير مسجل")+' · المتبقي للبائع '+money(carPurchaseRemaining(c))+'</span></div>',7);
-      }
-      return '<div class="smart-preview-title">'+esc(label)+'</div><p>تفاصيل المؤشر مرتبطة بالسجلات الحالية في النظام.</p>';
+      return "";
     }
     function previewFor(el){
       const kind=el.dataset.previewKind,id=el.dataset.previewId;
@@ -5082,23 +5056,6 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         return '<div class="smart-preview-title">'+esc(x.partner||"حركة رأس مال")+'</div><div class="smart-preview-grid">'+[line("نوع الحركة",x.movementType),line("التاريخ",x.date),moneyLine("وارد",x.deposited),moneyLine("منصرف",x.withdrawn),line("الربح / الخسارة",x.profitLossType),moneyLine("قيمة الربح / الخسارة",x.profitLossAmount),moneyLine("صافي الحركة",net),line("طريقة الدفع",x.method),line("رقم الإيصال",x.receiptNo),line("ملاحظات",x.notes)].filter(Boolean).join("")+'</div>';
       }
       if(kind==="kpi")return kpiPreview(clean(el.dataset.previewLabel));
-      if(el.matches(".data-card")){
-        const title=clean(el.querySelector(".data-card-title")?.textContent||el.querySelector(".data-card-head strong")?.textContent||"تفاصيل السجل");
-        const subtitle=clean(el.querySelector(".data-card-sub")?.textContent||"");
-        const cells=Array.from(el.querySelectorAll(".data-card-grid .data-cell")).slice(0,12).map(cell=>{
-          const label=clean(cell.querySelector("span")?.textContent||"");
-          const value=clean(cell.querySelector("strong")?.textContent||cell.textContent||"");
-          return label&&value?line(label,value):"";
-        }).filter(Boolean).join("");
-        const summaries=Array.from(el.querySelectorAll(".summary-line")).slice(0,8).map(row=>{
-          const label=clean(row.querySelector("span")?.textContent||"");
-          const value=clean(row.querySelector("strong,b")?.textContent||"");
-          return label&&value?line(label,value):"";
-        }).filter(Boolean).join("");
-        const details=Array.from(el.querySelectorAll("details")).map(d=>clean(d.innerText||d.textContent)).filter(Boolean).join(" · ");
-        const content=[cells,summaries,line("تفاصيل إضافية",details)].filter(Boolean).join("");
-        return '<div class="smart-preview-title">'+esc(title)+'</div>'+(subtitle?'<p class="smart-preview-subtitle">'+esc(subtitle)+'</p>':"")+'<div class="smart-preview-grid">'+(content||'<p>لا توجد تفاصيل إضافية مسجلة في البطاقة.</p>')+'</div>';
-      }
       return "";
     }
     function show(el,temporary){
