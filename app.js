@@ -2955,7 +2955,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     w.document.close();w.focus();w.print();
   }
   function expenseEmployeeLabel(item){const v=String(item.submittedBy||item.submitted_by||item.employeeName||item.createdBy||"عبده (AN)");return v.length>28?"موظف · "+v.slice(0,8):v;}
-  function expenseReportRows(){const rows=(expenseWorkspace.expenses||[]).slice();return expenseReportMode==="monthly"?rows.filter(x=>String(x.date||"").slice(0,7)===expenseReportValue):rows.filter(x=>String(x.date||"").slice(0,10)===expenseReportValue);}
+  function expenseReportRows(){const rows=(expenseWorkspace.expenses||[]).filter(x=>String(x.createdBy||"").trim().toUpperCase()==="AN");return expenseReportMode==="monthly"?rows.filter(x=>String(x.date||"").slice(0,7)===expenseReportValue):rows.filter(x=>String(x.date||"").slice(0,10)===expenseReportValue);}
   function downloadExpenseReportExcel(){
     const rows=expenseReportRows(),headers=["التاريخ","البند","البيان","الموظف","المبلغ بالجنيه","طريقة الدفع","المستلم","ملاحظات"];
     const safe=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
@@ -2984,7 +2984,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const q=($("globalSearch").value||"").trim().toLowerCase();
     const allRequests=requests.slice();
     const pending=allRequests.filter(r=>r.status==="pending").length;
-    const expenses=(expenseWorkspace.expenses||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+    const expenses=(expenseWorkspace.expenses||[]).filter(x=>String(x.createdBy||"").trim().toUpperCase()==="AN").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
     const selectedMonth=selectedExpenseLedgerMonth();
     const monthExpenses=expenses.filter(x=>String(x.date||"").slice(0,7)===selectedMonth);
     const filteredExpenses=monthExpenses.filter(x=>(!expenseFilters.category||String(x.category||"غير مصنف")===expenseFilters.category)&&(!expenseFilters.employee||expenseEmployeeLabel(x)===expenseFilters.employee));
