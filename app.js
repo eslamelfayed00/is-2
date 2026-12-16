@@ -4981,7 +4981,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="print")window.print();
   });
 
-  // Global contextual previews: show a concise hint on hover/focus, and on touch tap.
+  // Global contextual previews for interactive controls across desktop and touch devices.
   (function installGlobalPreviews(){
     if(document.getElementById("globalInfoPreview")) return;
     const tip=document.createElement("div");
@@ -4991,22 +4991,34 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     tip.hidden=true;
     document.body.appendChild(tip);
     let active=null, hideTimer=null;
+    const selector=[
+      "[data-tooltip]","[title]","[aria-description]","[aria-label]",
+      "button","a[href]","summary","input:not([type=hidden])",
+      "select","textarea","[role=button]","[role=tab]","[role=menuitem]",
+      "[role=link]","[tabindex]:not([tabindex='-1'])"
+    ].join(",");
+    const clean=(value)=>String(value||"").replace(/\\s+/g," ").trim();
     function previewText(el){
-      const explicit=el.getAttribute("data-tooltip")||el.getAttribute("title")||el.getAttribute("aria-description");
-      if(explicit) return explicit.trim();
+      const explicit=clean(el.getAttribute("data-tooltip")||el.getAttribute("title")||el.getAttribute("aria-description"));
+      if(explicit) return explicit.slice(0,500);
       if(el.matches("summary")){
         const box=el.closest("details");
-        const body=box&&box.querySelector(":scope > :not(summary)");
-        return body?(body.innerText||body.textContent||"").trim().slice(0,420):"اضغط لعرض التفاصيل.";
+        const body=box&&Array.from(box.children).filter(node=>node!==el).map(node=>node.innerText||node.textContent||"").join(" ");
+        return clean(body)||"اضغط لعرض التفاصيل.";
       }
-      const label=el.closest("label");
-      if(label){
-        const hint=label.querySelector(".field-hint");
-        if(hint) return (hint.innerText||hint.textContent||"").trim().slice(0,420);
+      if(el.matches("input,select,textarea")){
+        const label=el.labels&&el.labels.length?Array.from(el.labels).map(x=>x.innerText||x.textContent||"").join(" "):"";
+        const hint=el.closest("label")?.querySelector(".field-hint")||el.parentElement?.querySelector(".field-hint");
+        const parts=[clean(label),clean(el.getAttribute("placeholder")),clean(hint?.innerText||hint?.textContent)];
+        return parts.filter(Boolean).join(" — ").slice(0,500)||"أدخل البيانات المطلوبة في هذا الحقل.";
       }
-      return "";
+      const own=clean(el.getAttribute("aria-label")||el.innerText||el.textContent);
+      const container=el.closest(".data-card,.panel,.form-stack,.form-grid,.nav-group,.topbar");
+      const context=container&&container.querySelector(":scope > .panel-note, :scope > p, .field-hint");
+      const description=clean(context?.innerText||context?.textContent);
+      return [own,description&&description!==own?description:""].filter(Boolean).join(" — ").slice(0,500);
     }
-    function show(el){
+    function show(el,temporary){
       const message=previewText(el);
       if(!message) return;
       clearTimeout(hideTimer); active=el;
@@ -5015,23 +5027,34 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const width=Math.min(300,window.innerWidth-24);
       tip.style.maxWidth=width+"px";
       const left=Math.max(12,Math.min(window.innerWidth-width-12,r.left+(r.width-width)/2));
-      const top=(r.bottom+tip.offsetHeight+14<window.innerHeight)?r.bottom+8:Math.max(12,r.top-tip.offsetHeight-8);
+      const tipHeight=tip.offsetHeight;
+      const top=(r.bottom+tipHeight+14<window.innerHeight)?r.bottom+8:Math.max(12,r.top-tipHeight-8);
       tip.style.left=left+"px"; tip.style.top=top+"px";
+      if(temporary) hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},2800);
     }
-    function hide(){hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},120);}
-    const selector='[data-tooltip],[title],[aria-description],summary,label:has(.field-hint)';
-    document.addEventListener("pointerover",e=>{const el=e.target.closest(selector);if(el&&e.pointerType!=="touch")show(el);});
-    document.addEventListener("pointerout",e=>{if(active&&e.target.closest(selector)===active)hide();});
-    document.addEventListener("focusin",e=>{const el=e.target.closest(selector);if(el)show(el);});
-    document.addEventListener("focusout",hide);
+    function hide(delay=120){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},delay);}
+    document.addEventListener("pointerover",e=>{
+      if(e.pointerType==="touch") return;
+      const el=e.target.closest(selector);
+      if(el) show(el,false);
+    });
+    document.addEventListener("pointerout",e=>{
+      if(!active) return;
+      const el=e.target.closest(selector);
+      if(el===active&&!active.contains(e.relatedTarget)) hide();
+    });
+    document.addEventListener("focusin",e=>{
+      const el=e.target.closest(selector);
+      if(el) show(el,false);
+    });
+    document.addEventListener("focusout",()=>hide());
+    // Capture only displays the hint; it never prevents or replaces the control's click.
     document.addEventListener("click",e=>{
-      if(e.pointerType==="touch"||("ontouchstart" in window)){
-        const el=e.target.closest(selector);
-        if(el){if(active===el&&!tip.hidden)hide();else show(el);}
-      }
+      const el=e.target.closest(selector);
+      if(el && (e.pointerType==="touch" || window.matchMedia("(pointer: coarse)").matches)) show(el,true);
     },true);
-    window.addEventListener("scroll",hide,true);
-    window.addEventListener("resize",hide);
+    window.addEventListener("scroll",()=>hide(0),true);
+    window.addEventListener("resize",()=>hide(0));
   })();
 
   $("expenseRequestForm").addEventListener("submit",submitEmployeeExpense);
