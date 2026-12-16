@@ -1532,7 +1532,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     return '<div class="page-heading"><div><h2>' + esc(title) + '</h2><p>' + esc(subtitle || "") + '</p></div><div class="page-actions">' + (action || "") + '</div></div>';
   }
   function kpi(label,value,hint,cls) {
-    return '<div class="kpi ' + (cls || "") + '"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="hint">' + esc(hint || "") + '</div></div>';
+    return '<div class="kpi" data-preview-kind="kpi" data-preview-label="' + esc(label) + '" tabindex="0"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="hint">' + esc(hint || "") + '</div></div>';
   }
   function empty(label) { return '<div class="empty-state">' + esc(label) + '</div>'; }
   function carPurchaseRemaining(car) {
@@ -1558,16 +1558,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const purchaseRemaining=sold?0:carPurchaseRemaining(c);
     const purchasePaid=Math.max(0,amount(c.purchasePrice)-purchaseRemaining);
     const editAction=sold?"edit-car-sale":"edit-car-purchase";
-    return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(c.model || "سيارة بدون اسم") + '</div><div class="data-card-sub">شراء: ' + dateText(c.date) + (sold?' · بيع: '+dateText(c.saleDate):' · متاحة للبيع') + '</div></div>' + badge(sold?(c.status||"مباعة"):"متاحة للبيع",sold?"ok":"gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>سعر الشراء</span><strong>' + money(c.purchasePrice) + '</strong></div><div class="data-cell"><span>عمولة سيارة</span><strong>' + money(c.prepCost) + '</strong></div>'+(sold?'<div class="data-cell"><span>سعر البيع</span><strong>'+money(c.salePrice)+'</strong></div><div class="data-cell"><span>العميل</span><strong>'+esc(c.customer||"—")+'</strong></div><div class="data-cell"><span>المدفوع</span><strong class="positive">'+money(carPaid(c))+'</strong></div><div class="data-cell"><span>المتبقي</span><strong class="'+(remaining>0?"negative":"positive")+'">'+money(remaining)+'</strong></div>':'<div class="data-cell"><span>المدفوع للبائع</span><strong class="positive">'+money(purchasePaid)+'</strong></div><div class="data-cell"><span>المتبقي عليك</span><strong class="'+(purchaseRemaining>0?"negative":"positive")+'">'+money(purchaseRemaining)+'</strong></div>')+(c.brokerName?'<div class="data-cell"><span>اسم السمسار</span><strong>'+esc(c.brokerName)+'</strong></div>':'')+(c.brokerPhone?'<div class="data-cell"><span>رقم تليفون السمسار</span><strong>'+esc(c.brokerPhone)+'</strong></div>':'')+(c.sellerName?'<div class="data-cell"><span>اسم البائع</span><strong>'+esc(c.sellerName)+'</strong></div>':'')+(c.sellerPhone?'<div class="data-cell"><span>رقم تليفون البائع</span><strong>'+esc(c.sellerPhone)+'</strong></div>':'')+(c.sellerAddress?'<div class="data-cell"><span>عنوان البائع</span><strong>'+esc(c.sellerAddress)+'</strong></div>':'')+shareInfo+'</div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="'+editAction+'" data-id="' + esc(c.id) + '">'+(sold?"تعديل بيانات البيع":"تعديل بيانات الشراء")+'</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="cars" data-id="' + esc(c.id) + '">حذف</button></div></article>';
+    return '<article class="data-card" data-preview-kind="car" data-preview-id="' + esc(c.id) + '" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">' + esc(c.model || "سيارة بدون اسم") + '</div><div class="data-card-sub">شراء: ' + dateText(c.date) + (sold?' · بيع: '+dateText(c.saleDate):' · متاحة للبيع') + '</div></div>' + badge(sold?(c.status||"مباعة"):"متاحة للبيع",sold?"ok":"gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>سعر الشراء</span><strong>' + money(c.purchasePrice) + '</strong></div><div class="data-cell"><span>عمولة سيارة</span><strong>' + money(c.prepCost) + '</strong></div>'+(sold?'<div class="data-cell"><span>سعر البيع</span><strong>'+money(c.salePrice)+'</strong></div><div class="data-cell"><span>العميل</span><strong>'+esc(c.customer||"—")+'</strong></div><div class="data-cell"><span>المدفوع</span><strong class="positive">'+money(carPaid(c))+'</strong></div><div class="data-cell"><span>المتبقي</span><strong class="'+(remaining>0?"negative":"positive")+'">'+money(remaining)+'</strong></div>':'<div class="data-cell"><span>المدفوع للبائع</span><strong class="positive">'+money(purchasePaid)+'</strong></div><div class="data-cell"><span>المتبقي عليك</span><strong class="'+(purchaseRemaining>0?"negative":"positive")+'">'+money(purchaseRemaining)+'</strong></div>')+(c.brokerName?'<div class="data-cell"><span>اسم السمسار</span><strong>'+esc(c.brokerName)+'</strong></div>':'')+(c.brokerPhone?'<div class="data-cell"><span>رقم تليفون السمسار</span><strong>'+esc(c.brokerPhone)+'</strong></div>':'')+(c.sellerName?'<div class="data-cell"><span>اسم البائع</span><strong>'+esc(c.sellerName)+'</strong></div>':'')+(c.sellerPhone?'<div class="data-cell"><span>رقم تليفون البائع</span><strong>'+esc(c.sellerPhone)+'</strong></div>':'')+(c.sellerAddress?'<div class="data-cell"><span>عنوان البائع</span><strong>'+esc(c.sellerAddress)+'</strong></div>':'')+shareInfo+'</div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="'+editAction+'" data-id="' + esc(c.id) + '">'+(sold?"تعديل بيانات البيع":"تعديل بيانات الشراء")+'</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="cars" data-id="' + esc(c.id) + '">حذف</button></div></article>';
   }
   function expenseCard(e) {
     const car=(state.cars||[]).find(item=>String(item.id)===String(e.carId||""));
     const linkedPrep=isVehiclePrepExpense(e);
-    return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(e.description || e.category || "مصروف") + '</div><div class="data-card-sub">' + esc(e.category || "عام") + ' · ' + dateText(e.date) + '</div></div>' + badge(e.paymentMethod || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong class="negative">' + money(e.amount) + '</strong></div><div class="data-cell"><span>المستلم / المورد</span><strong>' + esc(e.recipient || "—") + '</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>' + esc(e.paymentMethod || "—") + '</strong></div>' + (car?'<div class="data-cell"><span>السيارة المرتبطة</span><strong>'+esc(car.model||"—")+'</strong></div>':'') + (linkedPrep?'<div class="data-cell"><span>أضيف إلى تكلفة تجهيز السيارة</span><strong class="positive">'+money(e.carPrepApplied)+'</strong></div>':'') + '<div class="data-cell"><span>ملاحظات</span><strong>' + esc(e.notes || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="expenses" data-id="' + esc(e.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="expenses" data-id="' + esc(e.id) + '">حذف</button></div></article>';
+    return '<article class="data-card" data-preview-kind="expense" data-preview-id="' + esc(e.id) + '" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">' + esc(e.description || e.category || "مصروف") + '</div><div class="data-card-sub">' + esc(e.category || "عام") + ' · ' + dateText(e.date) + '</div></div>' + badge(e.paymentMethod || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ</span><strong class="negative">' + money(e.amount) + '</strong></div><div class="data-cell"><span>المستلم / المورد</span><strong>' + esc(e.recipient || "—") + '</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>' + esc(e.paymentMethod || "—") + '</strong></div>' + (car?'<div class="data-cell"><span>السيارة المرتبطة</span><strong>'+esc(car.model||"—")+'</strong></div>':'') + (linkedPrep?'<div class="data-cell"><span>أضيف إلى تكلفة تجهيز السيارة</span><strong class="positive">'+money(e.carPrepApplied)+'</strong></div>':'') + '<div class="data-cell"><span>ملاحظات</span><strong>' + esc(e.notes || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="expenses" data-id="' + esc(e.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="expenses" data-id="' + esc(e.id) + '">حذف</button></div></article>';
   }
   function debtCard(d) {
     const rem = debtRemaining(d);
-    return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(d.partyName || "جهة غير محددة") + '</div><div class="data-card-sub">' + esc(d.description || "") + ' · استحقاق ' + dateText(d.dueDate) + '</div></div>' + badge(d.status || "قيد المتابعة", d.status==="متأخر"?"warn":(rem===0?"ok":"gold")) + '</div><div class="data-card-grid"><div class="data-cell"><span>الإجمالي</span><strong>' + money(d.totalAmount) + '</strong></div><div class="data-cell"><span>المسدد</span><strong class="positive">' + money(d.paidAmount) + '</strong></div><div class="data-cell"><span>المتبقي</span><strong class="' + (rem>0?"negative":"positive") + '">' + money(rem) + '</strong></div><div class="data-cell"><span>الطبيعة</span><strong>' + esc(d.nature || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="debts" data-id="' + esc(d.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="debts" data-id="' + esc(d.id) + '">حذف</button></div></article>';
+    return '<article class="data-card" data-preview-kind="debt" data-preview-id="' + esc(d.id) + '" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">' + esc(d.partyName || "جهة غير محددة") + '</div><div class="data-card-sub">' + esc(d.description || "") + ' · استحقاق ' + dateText(d.dueDate) + '</div></div>' + badge(d.status || "قيد المتابعة", d.status==="متأخر"?"warn":(rem===0?"ok":"gold")) + '</div><div class="data-card-grid"><div class="data-cell"><span>الإجمالي</span><strong>' + money(d.totalAmount) + '</strong></div><div class="data-cell"><span>المسدد</span><strong class="positive">' + money(d.paidAmount) + '</strong></div><div class="data-cell"><span>المتبقي</span><strong class="' + (rem>0?"negative":"positive") + '">' + money(rem) + '</strong></div><div class="data-cell"><span>الطبيعة</span><strong>' + esc(d.nature || "—") + '</strong></div></div><div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="debts" data-id="' + esc(d.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="debts" data-id="' + esc(d.id) + '">حذف</button></div></article>';
   }
   function capitalCard(c) {
     const profitLoss = amount(c.profitLossAmount);
@@ -1580,7 +1580,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const actions = linked
       ? '<div class="card-actions"><span class="panel-note">قيد مرتبط بحركة سيارة أو شريك؛ يتم تعديله من السجل الأصلي للحفاظ على تطابق الدفاتر.</span></div>'
       : '<div class="card-actions"><button class="btn btn-outline btn-small" data-action="edit" data-collection="capital" data-id="' + esc(c.id) + '">تعديل</button><button class="btn btn-danger btn-small" data-action="delete" data-collection="capital" data-id="' + esc(c.id) + '">حذف</button></div>';
-    return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">' + esc(c.partner || "شريك غير محدد") + '</div><div class="data-card-sub">' + esc(c.movementType || "حركة مالية") + ' · ' + dateText(c.date) + '</div></div>' + badge(c.method || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>داخل</span><strong class="positive">' + money(c.deposited) + '</strong></div><div class="data-cell"><span>خارج</span><strong class="negative">' + money(c.withdrawn) + '</strong></div>' + profitLossInfo + '<div class="data-cell"><span>صافي الحركة</span><strong class="' + (net >= 0 ? 'positive' : 'negative') + '">' + money(net) + '</strong></div><div class="data-cell"><span>رقم الإيصال</span><strong>' + esc(c.receiptNo || "—") + '</strong></div></div>' + actions + '</article>';
+    return '<article class="data-card" data-preview-kind="capital" data-preview-id="' + esc(c.id) + '" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">' + esc(c.partner || "شريك غير محدد") + '</div><div class="data-card-sub">' + esc(c.movementType || "حركة مالية") + ' · ' + dateText(c.date) + '</div></div>' + badge(c.method || "غير محدد","gold") + '</div><div class="data-card-grid"><div class="data-cell"><span>داخل</span><strong class="positive">' + money(c.deposited) + '</strong></div><div class="data-cell"><span>خارج</span><strong class="negative">' + money(c.withdrawn) + '</strong></div>' + profitLossInfo + '<div class="data-cell"><span>صافي الحركة</span><strong class="' + (net >= 0 ? 'positive' : 'negative') + '">' + money(net) + '</strong></div><div class="data-cell"><span>رقم الإيصال</span><strong>' + esc(c.receiptNo || "—") + '</strong></div></div>' + actions + '</article>';
   }
 
 
@@ -4981,80 +4981,116 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="print")window.print();
   });
 
-  // Global contextual previews for interactive controls across desktop and touch devices.
-  (function installGlobalPreviews(){
-    if(document.getElementById("globalInfoPreview")) return;
+  // Smart, record-aware previews: show the data behind a record or dashboard metric.
+  (function installSmartDataPreviews(){
+    if(document.getElementById("smartDataPreview")) return;
     const tip=document.createElement("div");
-    tip.id="globalInfoPreview";
-    tip.className="global-info-preview";
+    tip.id="smartDataPreview";
+    tip.className="smart-data-preview";
     tip.setAttribute("role","tooltip");
     tip.hidden=true;
     document.body.appendChild(tip);
     let active=null, hideTimer=null;
-    const selector=[
-      "[data-tooltip]","[title]","[aria-description]","[aria-label]",
-      "button","a[href]","summary","input:not([type=hidden])",
-      "select","textarea","[role=button]","[role=tab]","[role=menuitem]",
-      "[role=link]","[tabindex]:not([tabindex='-1'])"
-    ].join(",");
-    const clean=(value)=>String(value||"").replace(/\\s+/g," ").trim();
-    function previewText(el){
-      const explicit=clean(el.getAttribute("data-tooltip")||el.getAttribute("title")||el.getAttribute("aria-description"));
-      if(explicit) return explicit.slice(0,500);
-      if(el.matches("summary")){
-        const box=el.closest("details");
-        const body=box&&Array.from(box.children).filter(node=>node!==el).map(node=>node.innerText||node.textContent||"").join(" ");
-        return clean(body)||"اضغط لعرض التفاصيل.";
+    const clean=value=>String(value==null?"":value).trim();
+    const line=(label,value)=>value===undefined||value===null||value===""? "":'<div class="smart-preview-row"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
+    const moneyLine=(label,value)=>line(label,money(value));
+    const list=(title,items,mapper,limit=7)=>{
+      const rows=(items||[]).slice(0,limit).map(mapper).filter(Boolean).join("");
+      return '<section class="smart-preview-section"><b>'+esc(title)+'</b>'+(rows||'<p>لا توجد سجلات مرتبطة.</p>')+'</section>';
+    };
+    function carPreview(car){
+      if(!car)return "";
+      const sold=isSoldCar(car),purchaseLeft=sold?0:carPurchaseRemaining(car);
+      const rows=[
+        line("السيارة",car.model||"سيارة بدون اسم"),
+        line("رقم الشاسيه",car.chassis),
+        line("الحالة",car.status||(sold?"مباعة":"متاحة للبيع")),
+        line("البائع / المالك",car.sellerName||"غير مسجل"),
+        line("هاتف البائع",car.sellerPhone),
+        line("المشتري",car.customer||"غير مسجل"),
+        line("هاتف المشتري",car.phone),
+        moneyLine("سعر الشراء",car.purchasePrice),
+        moneyLine("تكلفة التجهيز",car.prepCost),
+        moneyLine("المدفوع للبائع",Math.max(0,amount(car.purchasePrice)-purchaseLeft)),
+        moneyLine("المتبقي للبائع",purchaseLeft),
+        moneyLine("سعر البيع",car.salePrice),
+        moneyLine("المحصل من المشتري",sold?carPaid(car):0),
+        moneyLine("المتبقي على المشتري",sold?carRemaining(car):0),
+        line("تاريخ الشراء",car.date),
+        line("تاريخ البيع",car.saleDate),
+        line("السمسار",car.brokerName),
+        line("رقم السمسار",car.brokerPhone),
+        line("ملاحظات",car.notes)
+      ].filter(Boolean).join("");
+      return '<div class="smart-preview-title">'+esc(car.model||"تفاصيل السيارة")+'</div><div class="smart-preview-grid">'+rows+'</div>';
+    }
+    function kpiPreview(label){
+      const m=metrics(),sold=(state.cars||[]).filter(isSoldCar),inventory=(state.cars||[]).filter(c=>!isSoldCar(c));
+      if(label==="إيرادات المبيعات"||label==="إيرادات البيع"||label==="إيرادات السنة"){
+        return '<div class="smart-preview-title">السيارات المسجلة كمباعة ('+sold.length+')</div>'+list("تفاصيل المبيعات",sold,(c)=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+'</b><span>المشتري: '+esc(c.customer||"غير مسجل")+'</span><span>البيع: '+money(c.salePrice)+' · المحصل: '+money(carPaid(c))+' · المتبقي: '+money(carRemaining(c))+'</span></div>',10)+line("إجمالي إيرادات البيع",m.sales);
       }
-      if(el.matches("input,select,textarea")){
-        const label=el.labels&&el.labels.length?Array.from(el.labels).map(x=>x.innerText||x.textContent||"").join(" "):"";
-        const hint=el.closest("label")?.querySelector(".field-hint")||el.parentElement?.querySelector(".field-hint");
-        const parts=[clean(label),clean(el.getAttribute("placeholder")),clean(hint?.innerText||hint?.textContent)];
-        return parts.filter(Boolean).join(" — ").slice(0,500)||"أدخل البيانات المطلوبة في هذا الحقل.";
+      if(label.includes("مجمل ربح")){
+        return '<div class="smart-preview-title">مصدر مجمل الربح</div>'+list("السيارات المباعة",sold,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+'</b><span>بيع '+money(c.salePrice)+' − تكلفة '+money(amount(c.purchasePrice)+amount(c.prepCost))+' = '+money(amount(c.salePrice)-amount(c.purchasePrice)-amount(c.prepCost))+'</span></div>',8)+moneyLine("الإجمالي",m.grossProfit);
       }
-      const own=clean(el.getAttribute("aria-label")||el.innerText||el.textContent);
-      const container=el.closest(".data-card,.panel,.form-stack,.form-grid,.nav-group,.topbar");
-      const context=container&&container.querySelector(":scope > .panel-note, :scope > p, .field-hint");
-      const description=clean(context?.innerText||context?.textContent);
-      return [own,description&&description!==own?description:""].filter(Boolean).join(" — ").slice(0,500);
+      if(label.includes("مصروفات")){
+        const rows=(state.expenses||[]).slice().sort((a,b)=>amount(b.amount)-amount(a.amount));
+        return '<div class="smart-preview-title">المصروفات المسجلة ('+rows.length+')</div>'+list("أحدث / أعلى المصروفات",rows,e=>'<div class="smart-preview-item"><b>'+esc(e.description||e.category||"مصروف")+'</b><span>'+esc(e.recipient||"جهة غير محددة")+' · '+dateText(e.date)+'</span><span>'+money(e.amount)+'</span></div>',8)+moneyLine("إجمالي المصروفات",m.expenses);
+      }
+      if(label.includes("المتبقي")||label.includes("مستحق")){
+        const cars=sold.filter(c=>carRemaining(c)>0);
+        const debts=(state.debts||[]).filter(d=>String(d.nature||"").includes("لنا")&&debtRemaining(d)>0);
+        return '<div class="smart-preview-title">تفاصيل المبالغ المستحقة</div>'+list("متبقي السيارات",cars,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+' · '+esc(c.customer||"بدون عميل")+'</b><span>المتبقي '+money(carRemaining(c))+'</span></div>',8)+list("الذمم المستحقة",debts,d=>'<div class="smart-preview-item"><b>'+esc(d.partyName||"جهة")+'</b><span>'+esc(d.description||"")+' · '+money(debtRemaining(d))+'</span></div>',6);
+      }
+      if(label.includes("السيولة")||label.includes("الخزينة")){
+        const f=purchasingFundsSummary();
+        return '<div class="smart-preview-title">تفاصيل السيولة</div>'+line("المتاح لشراء السيارات",money(f.availableForPurchase))+line("رصيد الخزينة",money(f.cash))+line("صافي البنك",money(f.bankTransfers))+line("الشيكات (غير مضافة)",money(f.checks));
+      }
+      if(label.includes("عمولات")){
+        const rows=(state.financeCommissions||[]).filter(x=>x.status!=="cancelled");
+        return '<div class="smart-preview-title">عمولات التمويل والوساطة</div>'+list("عمولات التمويل",rows,x=>'<div class="smart-preview-item"><b>'+esc(x.provider||"جهة التمويل")+' · '+esc(x.customer||"")+'</b><span>'+esc(x.vehicle||"")+' · مستحق '+money(x.commissionAmount)+' · متبقي '+money(fcLeft(x))+'</span></div>',8)+line("صافي عمولات الوساطة",m.commissionNet);
+      }
+      if(label.includes("سيارات")){
+        return '<div class="smart-preview-title">ملخص السيارات</div>'+line("إجمالي السيارات",m.cars)+line("قيد البيع",m.inventory)+line("مباعة",m.sold)+line("تكلفة الشراء والتجهيز",money(m.purchase))+list("سيارات المخزون",inventory,c=>'<div class="smart-preview-item"><b>'+esc(c.model||"سيارة")+'</b><span>البائع: '+esc(c.sellerName||"غير مسجل")+' · المتبقي للبائع '+money(carPurchaseRemaining(c))+'</span></div>',7);
+      }
+      return '<div class="smart-preview-title">'+esc(label)+'</div><p>تفاصيل المؤشر مرتبطة بالسجلات الحالية في النظام.</p>';
+    }
+    function previewFor(el){
+      const kind=el.dataset.previewKind,id=el.dataset.previewId;
+      if(kind==="car")return carPreview((state.cars||[]).find(x=>String(x.id)===String(id)));
+      if(kind==="expense"){
+        const x=(state.expenses||[]).find(v=>String(v.id)===String(id));if(!x)return "";
+        const car=(state.cars||[]).find(v=>String(v.id)===String(x.carId));
+        return '<div class="smart-preview-title">'+esc(x.description||"تفاصيل المصروف")+'</div><div class="smart-preview-grid">'+[line("البند",x.category),moneyLine("المبلغ",x.amount),line("المستلم / المورد",x.recipient),line("طريقة الدفع",x.paymentMethod),line("التاريخ",x.date),line("السيارة المرتبطة",car&&car.model),line("ملاحظات",x.notes)].filter(Boolean).join("")+'</div>';
+      }
+      if(kind==="debt"){
+        const x=(state.debts||[]).find(v=>String(v.id)===String(id));if(!x)return "";
+        return '<div class="smart-preview-title">'+esc(x.partyName||"تفاصيل الذمة")+'</div><div class="smart-preview-grid">'+[line("البيان",x.description),moneyLine("الإجمالي",x.totalAmount),moneyLine("المسدد",x.paidAmount),moneyLine("المتبقي",debtRemaining(x)),line("الاستحقاق",x.dueDate),line("الهاتف",x.phone),line("الطبيعة",x.nature),line("ملاحظات",x.notes)].filter(Boolean).join("")+'</div>';
+      }
+      if(kind==="capital"){
+        const x=(state.capital||[]).find(v=>String(v.id)===String(id));if(!x)return "";
+        const net=amount(x.deposited)-amount(x.withdrawn)+(x.profitLossType==="ربح من شخص"?amount(x.profitLossAmount):x.profitLossType==="خسارة لشخص"?-amount(x.profitLossAmount):0);
+        return '<div class="smart-preview-title">'+esc(x.partner||"حركة رأس مال")+'</div><div class="smart-preview-grid">'+[line("نوع الحركة",x.movementType),line("التاريخ",x.date),moneyLine("وارد",x.deposited),moneyLine("منصرف",x.withdrawn),line("الربح / الخسارة",x.profitLossType),moneyLine("قيمة الربح / الخسارة",x.profitLossAmount),moneyLine("صافي الحركة",net),line("طريقة الدفع",x.method),line("رقم الإيصال",x.receiptNo),line("ملاحظات",x.notes)].filter(Boolean).join("")+'</div>';
+      }
+      if(kind==="kpi")return kpiPreview(clean(el.dataset.previewLabel));
+      return "";
     }
     function show(el,temporary){
-      const message=previewText(el);
-      if(!message) return;
-      clearTimeout(hideTimer); active=el;
-      tip.textContent=message; tip.hidden=false;
-      const r=el.getBoundingClientRect();
-      const width=Math.min(300,window.innerWidth-24);
+      const html=previewFor(el);if(!html)return;
+      clearTimeout(hideTimer);active=el;tip.innerHTML=html;tip.hidden=false;
+      const r=el.getBoundingClientRect(),width=Math.min(360,window.innerWidth-24);
       tip.style.maxWidth=width+"px";
       const left=Math.max(12,Math.min(window.innerWidth-width-12,r.left+(r.width-width)/2));
-      const tipHeight=tip.offsetHeight;
-      const top=(r.bottom+tipHeight+14<window.innerHeight)?r.bottom+8:Math.max(12,r.top-tipHeight-8);
-      tip.style.left=left+"px"; tip.style.top=top+"px";
-      if(temporary) hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},2800);
+      const h=tip.offsetHeight,top=r.bottom+h+12<window.innerHeight?r.bottom+8:Math.max(12,r.top-h-8);
+      tip.style.left=left+"px";tip.style.top=top+"px";
+      if(temporary)hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},4500);
     }
-    function hide(delay=120){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},delay);}
-    document.addEventListener("pointerover",e=>{
-      if(e.pointerType==="touch") return;
-      const el=e.target.closest(selector);
-      if(el) show(el,false);
-    });
-    document.addEventListener("pointerout",e=>{
-      if(!active) return;
-      const el=e.target.closest(selector);
-      if(el===active&&!active.contains(e.relatedTarget)) hide();
-    });
-    document.addEventListener("focusin",e=>{
-      const el=e.target.closest(selector);
-      if(el) show(el,false);
-    });
+    function hide(delay=100){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},delay);}
+    document.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const el=e.target.closest("[data-preview-kind]");if(el)show(el,false);});
+    document.addEventListener("pointerout",e=>{if(!active)return;const el=e.target.closest("[data-preview-kind]");if(el===active&&!active.contains(e.relatedTarget))hide();});
+    document.addEventListener("focusin",e=>{const el=e.target.closest("[data-preview-kind]");if(el)show(el,false);});
     document.addEventListener("focusout",()=>hide());
-    // Capture only displays the hint; it never prevents or replaces the control's click.
-    document.addEventListener("click",e=>{
-      const el=e.target.closest(selector);
-      if(el && (e.pointerType==="touch" || window.matchMedia("(pointer: coarse)").matches)) show(el,true);
-    },true);
-    window.addEventListener("scroll",()=>hide(0),true);
-    window.addEventListener("resize",()=>hide(0));
+    document.addEventListener("click",e=>{const el=e.target.closest("[data-preview-kind]");if(el&&window.matchMedia("(pointer: coarse)").matches)show(el,true);},true);
+    window.addEventListener("scroll",()=>hide(0),true);window.addEventListener("resize",()=>hide(0));
   })();
 
   $("expenseRequestForm").addEventListener("submit",submitEmployeeExpense);
