@@ -5082,6 +5082,23 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         return '<div class="smart-preview-title">'+esc(x.partner||"حركة رأس مال")+'</div><div class="smart-preview-grid">'+[line("نوع الحركة",x.movementType),line("التاريخ",x.date),moneyLine("وارد",x.deposited),moneyLine("منصرف",x.withdrawn),line("الربح / الخسارة",x.profitLossType),moneyLine("قيمة الربح / الخسارة",x.profitLossAmount),moneyLine("صافي الحركة",net),line("طريقة الدفع",x.method),line("رقم الإيصال",x.receiptNo),line("ملاحظات",x.notes)].filter(Boolean).join("")+'</div>';
       }
       if(kind==="kpi")return kpiPreview(clean(el.dataset.previewLabel));
+      if(el.matches(".data-card")){
+        const title=clean(el.querySelector(".data-card-title")?.textContent||el.querySelector(".data-card-head strong")?.textContent||"تفاصيل السجل");
+        const subtitle=clean(el.querySelector(".data-card-sub")?.textContent||"");
+        const cells=Array.from(el.querySelectorAll(".data-card-grid .data-cell")).slice(0,12).map(cell=>{
+          const label=clean(cell.querySelector("span")?.textContent||"");
+          const value=clean(cell.querySelector("strong")?.textContent||cell.textContent||"");
+          return label&&value?line(label,value):"";
+        }).filter(Boolean).join("");
+        const summaries=Array.from(el.querySelectorAll(".summary-line")).slice(0,8).map(row=>{
+          const label=clean(row.querySelector("span")?.textContent||"");
+          const value=clean(row.querySelector("strong,b")?.textContent||"");
+          return label&&value?line(label,value):"";
+        }).filter(Boolean).join("");
+        const details=Array.from(el.querySelectorAll("details")).map(d=>clean(d.innerText||d.textContent)).filter(Boolean).join(" · ");
+        const content=[cells,summaries,line("تفاصيل إضافية",details)].filter(Boolean).join("");
+        return '<div class="smart-preview-title">'+esc(title)+'</div>'+(subtitle?'<p class="smart-preview-subtitle">'+esc(subtitle)+'</p>':"")+'<div class="smart-preview-grid">'+(content||'<p>لا توجد تفاصيل إضافية مسجلة في البطاقة.</p>')+'</div>';
+      }
       return "";
     }
     function show(el,temporary){
@@ -5095,11 +5112,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(temporary)hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},4500);
     }
     function hide(delay=100){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{tip.hidden=true;active=null;},delay);}
-    document.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const el=e.target.closest("[data-preview-kind]");if(el)show(el,false);});
-    document.addEventListener("pointerout",e=>{if(!active)return;const el=e.target.closest("[data-preview-kind]");if(el===active&&!active.contains(e.relatedTarget))hide();});
-    document.addEventListener("focusin",e=>{const el=e.target.closest("[data-preview-kind]");if(el)show(el,false);});
+    document.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const el=e.target.closest("[data-preview-kind], .data-card");if(el)show(el,false);});
+    document.addEventListener("pointerout",e=>{if(!active)return;const el=e.target.closest("[data-preview-kind], .data-card");if(el===active&&!active.contains(e.relatedTarget))hide();});
+    document.addEventListener("focusin",e=>{const el=e.target.closest("[data-preview-kind], .data-card");if(el)show(el,false);});
     document.addEventListener("focusout",()=>hide());
-    document.addEventListener("click",e=>{const el=e.target.closest("[data-preview-kind]");if(el&&window.matchMedia("(pointer: coarse)").matches)show(el,true);},true);
+    document.addEventListener("click",e=>{const el=e.target.closest("[data-preview-kind], .data-card");if(el&&window.matchMedia("(pointer: coarse)").matches)show(el,true);},true);
     window.addEventListener("scroll",()=>hide(0),true);window.addEventListener("resize",()=>hide(0));
   })();
 
