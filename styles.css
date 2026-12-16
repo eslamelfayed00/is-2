@@ -961,3 +961,88 @@ html[dir="ltr"] .receipt-signatures{text-align:center}
 .expense-month-current{display:grid;gap:6px;min-width:190px;text-align:center;font-size:13px;color:var(--muted,#777)}
 .expense-month-current input{width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--border,#d8dce2);border-radius:10px;background:var(--surface,#fff);color:var(--text,inherit);font:inherit;text-align:center}
 @media(max-width:520px){.expense-month-navigator{display:grid;grid-template-columns:1fr 1fr}.expense-month-current{grid-column:1/-1;grid-row:1;min-width:0}.expense-month-navigator button{width:100%}}
+
+
+/* IS Motors — colorful, calm visual identity */
+:root{
+  --brand:#4169c9;
+  --brand-dark:#3155ad;
+  --accent-teal:#159b91;
+  --accent-purple:#8064c8;
+  --accent-orange:#d78a35;
+  --accent-pink:#cc668c;
+  --accent-sky:#3996c9;
+  --accent-green:#23966c;
+  --shadow:0 14px 38px rgba(45,67,105,.09);
+}
+body{
+  background:
+    radial-gradient(ellipse at 88% -10%,rgba(65,105,201,.10),transparent 32%),
+    radial-gradient(ellipse at 4% 22%,rgba(21,155,145,.055),transparent 28%),
+    linear-gradient(180deg,#f8faff 0%,#f2f6fb 100%);
+}
+.brand-mark{
+  border-color:rgba(65,105,201,.22);
+  background:linear-gradient(145deg,#fff 0%,#eaf0ff 100%);
+  color:var(--brand);
+}
+.welcome-strip{
+  border-color:#e1e8f5;
+  background:linear-gradient(112deg,#fff 0%,#f8faff 58%,#edf5ff 100%);
+}
+.welcome-strip .eyebrow{color:var(--brand)}
+.nav-btn.active{
+  color:#3155ad;
+  border-color:#d5e1fb;
+  background:linear-gradient(120deg,#eaf0ff,#f4f7ff);
+}
+.nav-btn:hover{color:#3155ad;background:#f2f6ff;border-color:#e0e9fb}
+.nav-symbol{
+  border-color:#e4eaf3;
+  background:#f4f7fc;
+  color:#55729e;
+  transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease;
+}
+.nav-btn:nth-child(6n+1) .nav-symbol{background:#eaf1ff;border-color:#d9e5ff;color:#4169c9}
+.nav-btn:nth-child(6n+2) .nav-symbol{background:#e6f7f4;border-color:#d0eee8;color:#159b91}
+.nav-btn:nth-child(6n+3) .nav-symbol{background:#f2edff;border-color:#e5dcff;color:#8064c8}
+.nav-btn:nth-child(6n+4) .nav-symbol{background:#fff3e6;border-color:#f6e4cf;color:#c27b2d}
+.nav-btn:nth-child(6n+5) .nav-symbol{background:#fdeef3;border-color:#f6dce6;color:#c45f84}
+.nav-btn:nth-child(6n+6) .nav-symbol{background:#e9f6ed;border-color:#d7eddf;color:#23966c}
+.nav-btn.active .nav-symbol{transform:scale(1.04);box-shadow:0 2px 7px rgba(43,70,115,.08)}
+.btn-primary{
+  background:linear-gradient(135deg,#547ce0 0%,#365fc2 100%);
+  color:#fff;
+  box-shadow:0 6px 16px rgba(65,105,201,.20);
+}
+.btn-primary:hover{box-shadow:0 9px 20px rgba(65,105,201,.26)}
+.btn-outline:hover{border-color:#b9c9ec;background:#f5f8ff;color:#3155ad}
+.kpi{border-color:#e3e9f2}
+.kpi:before{height:4px;background:var(--kpi-accent,var(--brand));opacity:.9}
+.kpi:nth-child(6n+1){--kpi-accent:#4169c9;background:linear-gradient(145deg,#fff,#f5f8ff)}
+.kpi:nth-child(6n+2){--kpi-accent:#159b91;background:linear-gradient(145deg,#fff,#f2fbf9)}
+.kpi:nth-child(6n+3){--kpi-accent:#8064c8;background:linear-gradient(145deg,#fff,#f8f5ff)}
+.kpi:nth-child(6n+4){--kpi-accent:#d78a35;background:linear-gradient(145deg,#fff,#fff9f1)}
+.kpi:nth-child(6n+5){--kpi-accent:#cc668c;background:linear-gradient(145deg,#fff,#fff5f8)}
+.kpi:nth-child(6n+6){--kpi-accent:#23966c;background:linear-gradient(145deg,#fff,#f2faf5)}
+.kpi .value{font-variant-numeric:tabular-nums}
+.kpi.gold .value{color:#a36b1d}
+.kpi.red .value{color:#c2414e}
+.kpi.green .value{color:#16835a}
+.kpi.blue .value{color:#2b78b7}
+.panel h3{color:#31517f}
+.data-card:hover{border-color:#cbd9f0;box-shadow:0 10px 24px rgba(45,67,105,.075)}
+.data-table th{background:#edf3ff;color:#365ba8}
+.badge{border-color:#dce6f5;background:#f0f5ff;color:#4169a9}
+.badge.ok{border-color:#d4eddf;background:#edf9f2;color:#16835a}
+.badge.warn{border-color:#f3d9dd;background:#fff1f3;color:#bd4551}
+.badge.gold{border-color:#f3e3c9;background:#fff8eb;color:#a36b1d}
+.positive{color:#168b63!important}
+.negative{color:#c2414e!important}
+.notification-bell{color:#4169c9;background:#f2f6ff;border-color:#dce6fa}
+.expense-category-track i{background:linear-gradient(90deg,#4169c9,#159b91)}
+.dashboard-info-strip{background:linear-gradient(100deg,#f6f9ff,#f3fbfa)}
+@media(prefers-reduced-motion:no-preference){
+  .nav-symbol:hover{transform:translateY(-1px)}
+  .kpi:hover{transform:translateY(-2px)}
+}
