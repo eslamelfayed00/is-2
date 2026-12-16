@@ -941,7 +941,7 @@ html[dir="ltr"] .receipt-signatures{text-align:center}
 @media(max-width:600px){.debt-tabs{gap:6px}.debt-tab{font-size:13px}.installment-schedule-item{grid-template-columns:minmax(0,1fr) auto;gap:8px}.installment-schedule-item>.badge{grid-column:1/-1;justify-self:start}.installment-schedule-values{font-size:12px}}
 
 
-/* Consistent contextual preview across the application */
-.global-info-preview{position:fixed;z-index:10050;max-width:300px;padding:10px 13px;border:1px solid #d9e1ec;border-radius:11px;background:#172235;color:#fff;box-shadow:0 10px 28px rgba(18,32,52,.22);font-size:12px;font-weight:600;line-height:1.75;white-space:normal;direction:inherit;pointer-events:none}
+/* Consistent contextual previews across desktop and touch devices */
+.global-info-preview{position:fixed;z-index:10050;max-width:300px;max-height:min(38vh,240px);overflow:auto;padding:10px 13px;border:1px solid #d9e1ec;border-radius:11px;background:#172235;color:#fff;box-shadow:0 10px 28px rgba(18,32,52,.22);font-size:12px;font-weight:600;line-height:1.75;white-space:normal;direction:inherit;pointer-events:none;overflow-wrap:anywhere}
 .global-info-preview[hidden]{display:none!important}
-@media(max-width:700px){.global-info-preview{max-width:min(280px,calc(100vw - 24px));font-size:12px;padding:9px 11px}}
+@media(max-width:700px){.global-info-preview{max-width:min(280px,calc(100vw - 24px));max-height:32vh;font-size:12px;padding:9px 11px}}
