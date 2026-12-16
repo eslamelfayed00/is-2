@@ -271,6 +271,7 @@
   let expenseCustodyPreviousMonthlyClosing = null;
   let adminCustodyMonthlyClosures = [];
   let expenseReviewerTab = "expenses";
+  let expenseLedgerMonth = "";
   let expenseFilters={from:"",to:"",category:"",employee:""};
   let expenseReportMode="daily";
   let expenseReportValue="";
@@ -2736,6 +2737,35 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       (sold.length?'<div class="data-list">'+sold.map(carCard).join("")+'</div>':empty("لا توجد سيارات مسجلة كمباعة بعد."))+'</section>';
   }
 
+  function selectedExpenseLedgerMonth(){return /^\d{4}-\d{2}$/.test(expenseLedgerMonth)?expenseLedgerMonth:cairoMonthKey();}
+  function expenseMonthTitle(monthKey){
+    const match=/^(\d{4})-(\d{2})$/.exec(monthKey||"");
+    if(!match)return monthKey||"";
+    return new Intl.DateTimeFormat("ar-EG",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(Number(match[1]),Number(match[2])-1,15)));
+  }
+  function expenseMonthNavigator(monthKey){
+    return '<div class="expense-month-navigator"><button type="button" class="btn btn-outline btn-small" data-expense-month-step="-1">‹ السابق</button><label class="expense-month-current">الشهر المعروض<input id="expenseLedgerMonth" type="month" value="'+esc(monthKey)+'"></label><button type="button" class="btn btn-outline btn-small" data-expense-month-step="1">التالي ›</button></div>';
+  }
+  function shiftExpenseLedgerMonth(step){
+    const match=/^(\d{4})-(\d{2})$/.exec(selectedExpenseLedgerMonth());
+    const date=new Date(Date.UTC(Number(match[1]),Number(match[2])-1+Number(step),1));
+    expenseLedgerMonth=date.getUTCFullYear()+"-"+String(date.getUTCMonth()+1).padStart(2,"0");
+  }
+  function renderAdminExpenses(){
+    const month=selectedExpenseLedgerMonth();
+    const all=(state.expenses||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+    const monthRows=all.filter(x=>String(x.date||"").slice(0,7)===month);
+    const q=($("globalSearch").value||"").trim().toLowerCase();
+    const rows=q?monthRows.filter(item=>Object.values(item).some(v=>String(v==null?"":v).toLowerCase().includes(q))):monthRows;
+    const total=monthRows.reduce((sum,x)=>sum+amount(x.amount),0);
+    const categories=[...new Set(monthRows.map(x=>String(x.category||"غير مصنف")))].sort();
+    const breakdown=categories.map(category=>'<div class="summary-line"><span>'+esc(category)+' · '+monthRows.filter(x=>String(x.category||"غير مصنف")===category).length+' حركة</span><strong>'+money(monthRows.filter(x=>String(x.category||"غير مصنف")===category).reduce((sum,x)=>sum+amount(x.amount),0))+'</strong></div>').join("");
+    const add='<button class="btn btn-primary btn-small" data-action="add" data-collection="expenses">+ إضافة مصروف</button>';
+    return heading("مصروفات التشغيل","سجل المصروفات مرتب حسب الشهر والسنة، مع إمكانية الرجوع لأي شهر سابق أو التقدم للشهر التالي.",add)+
+      '<section class="panel section-gap"><h3>كشف مصروفات '+esc(expenseMonthTitle(month))+'</h3>'+expenseMonthNavigator(month)+'<div class="kpi-grid">'+kpi("إجمالي مصروفات الشهر",money(total),monthRows.length+" مصروف مسجل","red")+kpi("عدد المصروفات",monthRows.length,"كل الحركات المسجلة في الشهر","")+'</div><div class="summary-list section-gap">'+(breakdown||'<p class="muted">لا توجد مصروفات مسجلة في هذا الشهر.</p>')+'</div></section>'+
+      (rows.length?'<div class="data-list">'+rows.map(expenseCard).join("")+'</div>':empty(q?"لا توجد مصروفات مطابقة للبحث في الشهر المحدد.":"لا توجد مصروفات مسجلة في هذا الشهر."));
+  }
+
   function renderCollection(collection, title, subtitle, renderer) {
     const q = ($("globalSearch").value || "").trim().toLowerCase();
     let items = (state[collection] || []).slice().sort((a,b)=>String(b.date||b.dueDate||"").localeCompare(String(a.date||a.dueDate||"")));
@@ -2955,9 +2985,12 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const allRequests=requests.slice();
     const pending=allRequests.filter(r=>r.status==="pending").length;
     const expenses=(expenseWorkspace.expenses||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-    const filteredExpenses=expenses.filter(x=>{const d=String(x.date||"").slice(0,10);return (!expenseFilters.from||d>=expenseFilters.from)&&(!expenseFilters.to||d<=expenseFilters.to)&&(!expenseFilters.category||String(x.category||"غير مصنف")===expenseFilters.category)&&(!expenseFilters.employee||expenseEmployeeLabel(x)===expenseFilters.employee);});
+    const selectedMonth=selectedExpenseLedgerMonth();
+    const monthExpenses=expenses.filter(x=>String(x.date||"").slice(0,7)===selectedMonth);
+    const filteredExpenses=monthExpenses.filter(x=>(!expenseFilters.category||String(x.category||"غير مصنف")===expenseFilters.category)&&(!expenseFilters.employee||expenseEmployeeLabel(x)===expenseFilters.employee));
     const shownExpenses=q?filteredExpenses.filter(x=>(String(x.description||"")+" "+String(x.category||"")).toLowerCase().includes(q)):filteredExpenses;
-    const totalExpenses=expenses.reduce((sum,item)=>sum+amount(item.amount),0);
+    const monthExpenseTotal=monthExpenses.reduce((sum,item)=>sum+amount(item.amount),0);
+    const monthExpenseBreakdown=[...new Set(monthExpenses.map(x=>String(x.category||"غير مصنف")))].sort().map(category=>({category,rows:monthExpenses.filter(x=>String(x.category||"غير مصنف")===category),total:monthExpenses.filter(x=>String(x.category||"غير مصنف")===category).reduce((sum,x)=>sum+amount(x.amount),0)}));
     const custodyBalance=Number(expenseWorkspace.custody_balance||0),reportRows=expenseReportRows();
     const todayKey=cairoToday();
     const todayExpenseRows=expenses.filter(item=>String(item.date||"").slice(0,10)===todayKey);
@@ -2985,12 +3018,12 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       (custodyBalance<=expenseCustodyAlertLimit?'<section class="panel section-gap" style="border:1px solid #d97706;background:rgba(217,119,6,.10)"><strong>تنبيه انخفاض رصيد العهدة</strong><p>رصيد العهدة الحالي '+money(custodyBalance)+' وصل إلى حد التنبيه ('+money(expenseCustodyAlertLimit)+') أو أقل.</p></section>':"")+
       '<section class="panel section-gap"><h3>حد تنبيه انخفاض العهدة</h3><div class="form-grid"><label>حد التنبيه بالجنيه<input id="expenseCustodyAlertLimit" type="number" min="0" step="100" value="'+esc(expenseCustodyAlertLimit)+'"></label><div class="full"><button class="btn btn-outline btn-small" type="button" data-action="save-custody-alert-limit">حفظ حد التنبيه</button></div></div><p class="muted">الحد محفوظ على هذا المتصفح.</p></section>'+
       '<section class="panel section-gap"><h3>جرد العهدة اليومي أو الأسبوعي</h3><p class="muted">سجّل المبلغ الموجود معك فعليًا. سيقارنه النظام بالرصيد المحاسبي وقت الجرد، دون تعديل رصيد العهدة أو إنشاء حركة مالية تلقائيًا.</p><div class="form-grid"><label>نوع الجرد<select id="custodyCountFrequency"><option value="daily"'+(expenseCustodyCountFrequency==="daily"?" selected":"")+' >يومي</option><option value="weekly"'+(expenseCustodyCountFrequency==="weekly"?" selected":"")+' >أسبوعي</option></select></label><label>المبلغ الموجود فعليًا (ج.م)<input id="custodyActualBalance" type="number" min="0" max="1000000000" step="0.01" placeholder="اكتب المبلغ الفعلي الموجود معك"></label><label class="full">ملاحظات الجرد (اختياري)<textarea id="custodyCountNotes" rows="2" maxlength="500" placeholder="أي ملاحظات عن فرق الجرد"></textarea></label><div class="full"><button class="btn btn-primary btn-small" type="button" data-action="save-custody-count">حفظ الجرد ومقارنة الرصيد</button></div></div><div class="summary-list section-gap"><div class="summary-line"><span>الرصيد المحاسبي الحالي</span><strong>'+money(custodyBalance)+'</strong></div>'+((expenseCustodyCounts||[]).length?'<div class="summary-line"><span>آخر جرد</span><strong>'+(expenseCustodyCounts[0].frequency==="weekly"?"أسبوعي":"يومي")+' · '+dateText(expenseCustodyCounts[0].counted_on)+'</strong></div>':"")+'</div>'+((expenseCustodyCounts||[]).length?'<h4 class="section-gap">سجل آخر عمليات الجرد</h4><div class="summary-list">'+expenseCustodyCounts.slice(0,10).map(row=>'<div class="summary-line"><span>'+(row.frequency==="weekly"?"جرد أسبوعي":"جرد يومي")+' · '+dateText(row.period_start)+(row.frequency==="weekly"?" إلى "+dateText(row.period_end):"")+(row.notes?" · "+esc(row.notes):"")+'</span><strong class="'+(Number(row.difference)<0?"negative":(Number(row.difference)>0?"positive":""))+'">'+(Number(row.difference)>0?"+":"")+money(row.difference)+'</strong></div>').join("")+'</div>':'<p class="muted">لم يتم تسجيل أي جرد حتى الآن.</p>')+'</section>'+
-      '<section class="panel section-gap"><h3>فلترة المصروفات</h3><div class="form-grid"><label>من تاريخ<input id="expenseFilterFrom" type="date" value="'+esc(expenseFilters.from)+'"></label><label>إلى تاريخ<input id="expenseFilterTo" type="date" value="'+esc(expenseFilters.to)+'"></label><label>البند<select id="expenseFilterCategory">'+expenseCategoryOptions(expenses,expenseFilters.category)+'</select></label><label>الموظف<select id="expenseFilterEmployee">'+expenseEmployeeOptions(expenses,expenseFilters.employee)+'</select></label><div class="full card-actions"><button class="btn btn-primary btn-small" type="button" data-action="apply-expense-filters">تطبيق الفلترة</button><button class="btn btn-outline btn-small" type="button" data-action="clear-expense-filters">مسح الفلاتر</button></div></div><p class="muted">عدد النتائج: '+shownExpenses.length+' · الإجمالي: '+money(shownExpenses.reduce((sum,x)=>sum+amount(x.amount),0))+'</p></section>'+
+      '<section class="panel section-gap"><h3>فلترة مصروفات الشهر</h3><div class="form-grid"><label>البند<select id="expenseFilterCategory">'+expenseCategoryOptions(monthExpenses,expenseFilters.category)+'</select></label><label>الموظف<select id="expenseFilterEmployee">'+expenseEmployeeOptions(monthExpenses,expenseFilters.employee)+'</select></label><div class="full card-actions"><button class="btn btn-primary btn-small" type="button" data-action="apply-expense-filters">تطبيق الفلترة</button><button class="btn btn-outline btn-small" type="button" data-action="clear-expense-filters">مسح الفلاتر</button></div></div><p class="muted">عدد النتائج بعد الفلترة: '+shownExpenses.length+' · إجمالي الشهر بالكامل: '+money(monthExpenseTotal)+'</p></section>'+
       '<section class="panel section-gap"><h3>التقارير اليومية والشهرية</h3><div class="form-grid"><label>نوع التقرير<select id="expenseReportMode"><option value="daily"'+(expenseReportMode==="daily"?" selected":"")+'>يومي</option><option value="monthly"'+(expenseReportMode==="monthly"?" selected":"")+'>شهري</option></select></label><label>الفترة<input id="expenseReportValue" type="'+(expenseReportMode==="daily"?"date":"month")+'" value="'+esc(expenseReportValue||(expenseReportMode==="daily"?today():cairoMonthKey()))+'"></label><div class="full card-actions"><button class="btn btn-primary btn-small" type="button" data-action="show-expense-report">عرض التقرير</button><button class="btn btn-outline btn-small" type="button" data-action="export-expense-report">تصدير CSV متوافق مع Excel</button></div></div><div class="summary-list section-gap"><div class="summary-line"><span>إجمالي التقرير</span><strong>'+money(reportTotal)+'</strong></div><div class="summary-line"><span>عدد المصروفات</span><strong>'+reportRows.length+'</strong></div>'+reportBreakdown.map(x=>'<div class="summary-line"><span>'+esc(x.category)+'</span><strong>'+money(x.total)+'</strong></div>').join("")+'</div><p class="muted">ملف CSV متوافق مع Excel.</p></section>'+
       '<section class="panel section-gap"><h3>استرداد المصروفات — حساب AN المستقل</h3><p class="panel-note">هذه الحركات تخص عهدة AN فقط. لا تدخل في دفتر الخزينة أو سيولة شراء السيارات أو الحساب الرئيسي.</p><form id="anReimbursableExpenseForm" class="form-grid"><label>الشخص / الجهة المطلوب منها الاسترداد<input name="party_name" maxlength="160" required></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label class="full">البيان<input name="description" maxlength="500" required placeholder="سبب الدفع ولماذا سيُسترد"></label><div class="full"><button class="btn btn-primary" type="submit">تسجيل مصروف قابل للاسترداد وخصمه من العهدة</button></div></form><div class="section-gap"><h4>المبالغ المستحقة للاسترداد</h4>'+(expenseCustodyReimbursements.length?'<div class="data-list">'+expenseCustodyReimbursements.map(x=>'<article class="data-card"><div class="data-card-head"><div><strong>'+esc(x.party_name)+'</strong><div class="data-card-sub">'+dateText(x.movement_date)+' · '+esc(x.description)+'</div></div><strong>'+money(x.outstanding_amount)+'</strong></div><div class="data-card-grid"><div class="data-cell"><span>الأصل</span><strong>'+money(x.original_amount)+'</strong></div><div class="data-cell"><span>المسترد</span><strong>'+money(x.returned_amount)+'</strong></div></div><form id="anReimbursableReturnForm" class="form-grid" data-reimbursement-id="'+esc(x.id)+'"><label>مبلغ رجع للعهدة<input name="amount" type="number" min="0.01" max="'+Number(x.outstanding_amount).toFixed(2)+'" step="0.01" required></label><label>تاريخ الاسترداد<input name="date" type="date" value="'+today()+'" required></label><label class="full">ملاحظات<input name="notes" maxlength="500"></label><div class="full"><button class="btn btn-outline btn-small" type="submit">تسجيل الاسترداد وإضافته للعهدة</button></div></form></article>').join('')+'</div>':empty("لا توجد مبالغ مستحقة للاسترداد حاليًا."))+'</div></section>'+
       '<section class="panel section-gap"><h3>العهدة المسلمة من المدير</h3><p class="muted">زيادة العهدة أو استرداد جزء منها تتم من لوحة المدير. سجل كل مصروف فعلي هنا ليُخصم من رصيد العهدة.</p><div class="summary-list section-gap">'+(movements||'<p class="muted">لا توجد حركات عهدة بعد.</p>')+'</div></section>'+
       '<section class="panel section-gap"><h3>تسجيل مصروف فعلي بواسطة AN</h3><p class="muted">يُسجل المصروف مباشرة في مصروفات المعرض ويُخصم من العهدة بعد نجاح الحفظ.</p><form id="anActualExpenseForm" class="form-grid"><label>بند المصروف<select name="category" required><option value="" selected>يتحدد تلقائيًا من البيان</option><option>إيجار</option><option>رواتب وأجور</option><option>كهرباء ومرافق</option><option>مستلزمات</option><option>صيانة</option><option>تسويق وإعلانات</option><option>انتقالات</option><option>رسوم حكومية</option><option>أخرى</option></select></label><label>المبلغ (ج.م)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label>السيارة المرتبطة (للصيانة)<select name="car_id">'+carOptions+'</select></label><label>طريقة الدفع<select name="payment_method"><option>نقداً</option><option>تحويل بنكي</option><option>شيك</option><option>بطاقة</option><option>أخرى</option></select></label><label>المستلم / المورد<input name="recipient" maxlength="160"></label><label class="full">البيان<input name="description" maxlength="500" required placeholder="اكتب وصف المصروف وسيتم تحديد البند تلقائيًا"></label><p class="muted full">سيختار النظام بند المصروف من كلمات البيان، ويمكنك تغييره يدويًا قبل الحفظ.</p><label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label><div class="full"><button class="btn btn-primary" type="submit">تسجيل المصروف وخصمه من العهدة</button></div></form></section>'+
-      '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة ('+shownExpenses.length+' من '+expenses.length+')</h3>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات فعلية مسجلة."))+'</section>'+
+      '<section class="panel section-gap"><h3>المصروفات الفعلية المسجلة — '+esc(expenseMonthTitle(selectedMonth))+'</h3>'+expenseMonthNavigator(selectedMonth)+'<div class="kpi-grid">'+kpi("إجمالي مصروفات الشهر",money(monthExpenseTotal),monthExpenses.length+" مصروف مسجل","red")+kpi("عدد المصروفات",monthExpenses.length,"كل مصروفات الشهر دون استثناء","")+'</div><div class="summary-list section-gap">'+(monthExpenseBreakdown.map(x=>'<div class="summary-line"><span>'+esc(x.category)+' · '+x.rows.length+' حركة</span><strong>'+money(x.total)+'</strong></div>').join("")||'<p class="muted">لا توجد مصروفات مسجلة في هذا الشهر.</p>')+'</div>'+(expenseCards?'<div class="data-list">'+expenseCards+'</div>':empty("لا توجد مصروفات مطابقة في الشهر المحدد."))+'</section>'+
       '<section class="panel section-gap"><h3>صندوق الطلبات المعلقة ('+pending+')</h3><p class="muted">راجع كل طلب ثم اعتمده أو ارفضه. عند الرفض سيُطلب منك تسجيل السبب، والطلب المرفوض يظل محفوظًا في سجل المراجعة.</p>'+(pendingRequestCards?'<div class="data-list">'+pendingRequestCards+'</div>':empty("لا توجد طلبات معلقة حاليًا."))+'</section>'+
       '<section class="panel section-gap"><h3>سجل الطلبات السابقة ('+(allRequests.length-pending)+')</h3>'+(requestHistoryCards?'<div class="data-list">'+requestHistoryCards+'</div>':empty("لا توجد طلبات سابقة."))+'</section>';
     return role==="expense_reviewer" ? compactAnWorkspaceSections(pageHtml) : pageHtml;
@@ -3665,7 +3698,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if (currentView === "cars") host.innerHTML = renderCarsManagement();
     else if (currentView === "rentals") host.innerHTML = renderRentals();
     else if (currentView === "rentalOwners") host.innerHTML = renderRentalOwners();
-    else if (currentView === "expenses") host.innerHTML = renderCollection("expenses","مصروفات التشغيل","تسجيل ومراجعة كل المصروفات الفعلية للمعرض.",expenseCard);
+    else if (currentView === "expenses") host.innerHTML = renderAdminExpenses();
     else if (currentView === "debts") host.innerHTML = renderDebtsWorkspace();
     else if (currentView === "capital") host.innerHTML = renderCollection("capital","رأس المال وحركة الخزينة","الإيداعات والمسحوبات وحركة الشركاء.",capitalCard) +
       '<section class="panel section-gap"><h3>ملخص رأس المال</h3><div class="summary-list"><div class="summary-line"><span>إجمالي الإيداعات</span><strong class="positive">' + money(metrics().capitalIn) + '</strong></div><div class="summary-line"><span>إجمالي المسحوبات</span><strong class="negative">' + money(metrics().capitalOut) + '</strong></div><div class="summary-line"><span>أرباح من أشخاص</span><strong class="positive">' + money(metrics().profitFromPeople) + '</strong></div><div class="summary-line"><span>خسائر لأشخاص</span><strong class="negative">' + money(metrics().lossToPeople) + '</strong></div><div class="summary-line"><span>صافي الحركة بعد الأرباح والخسائر</span><strong class="' + (metrics().capitalNet >= 0 ? 'positive' : 'negative') + '">' + money(metrics().capitalNet) + '</strong></div></div></section>' + renderCapitalProfitLossStatement() + renderPartnerBalances();
@@ -4380,6 +4413,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   });
   $("mainContent").addEventListener("click",async(event)=>{
     if(event.target.closest('[data-action="open-rental-owners"]')){currentView="rentalOwners";render();return;}
+    const monthStep=event.target.closest("[data-expense-month-step]");
+    if(monthStep){shiftExpenseLedgerMonth(Number(monthStep.dataset.expenseMonthStep)||0);render();return;}
     const expenseAction=event.target.closest("[data-action]");
     if(expenseAction&&role==="expense_reviewer"){
       const action=expenseAction.dataset.action;
@@ -4412,7 +4447,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(action==="export-custody-month-close"){downloadCustodyMonthlyCloseExcel();return;}
       if(action==="print-custody-month-close"){printCustodyMonthlyClose();return;}
       if(action==="enable-an-notifications"){enablePhonePush();return;}
-      if(action==="apply-expense-filters"){expenseFilters={from:$("expenseFilterFrom").value,to:$("expenseFilterTo").value,category:$("expenseFilterCategory").value,employee:$("expenseFilterEmployee").value};render();return;}
+      if(action==="apply-expense-filters"){expenseFilters={from:"",to:"",category:$("expenseFilterCategory").value,employee:$("expenseFilterEmployee").value};render();return;}
       if(action==="clear-expense-filters"){expenseFilters={from:"",to:"",category:"",employee:""};render();return;}
       if(action==="show-expense-report"){expenseReportMode=$("expenseReportMode").value==="monthly"?"monthly":"daily";expenseReportValue=$("expenseReportValue").value||(expenseReportMode==="daily"?today():cairoMonthKey());render();return;}
       if(action==="export-expense-report"){downloadExpenseReportExcel();return;}
@@ -4582,6 +4617,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     category.value=description.length>=3?(match?match[0]:"أخرى"):"";
   });
   $("mainContent").addEventListener("change",(event)=>{
+    if(event.target.matches("#expenseLedgerMonth")){const value=String(event.target.value||"");if(/^\d{4}-\d{2}$/.test(value)){expenseLedgerMonth=value;expenseFilters={from:"",to:"",category:"",employee:""};render();}return;}
     if(event.target.matches("#anActualExpenseForm select[name=category]"))event.target.dataset.manualSelection=event.target.value?"true":"false";
   });
   $("mainContent").addEventListener("submit",async(event)=>{
