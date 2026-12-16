@@ -1408,7 +1408,7 @@
   function carRemaining(car) { return isSoldCar(car) ? Math.max(0, amount(car.salePrice) - carPaid(car)) : 0; }
   function debtRemaining(debt) {
     if(debt&&debt.sourceCarId){
-      const reversed=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.id)));
+      const reversed=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
       const paid=financialTransactions.filter(tx=>String(tx.car_id||"")===String(debt.sourceCarId)&&tx.category==="car_purchase"&&!reversed.has(String(tx.id))).reduce((sum,tx)=>sum+(tx.direction==="outflow"?amount(tx.amount):-amount(tx.amount)),0);
       return Math.max(0,amount(debt.totalAmount)-Math.max(0,paid));
     }
