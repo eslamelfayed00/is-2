@@ -1320,3 +1320,75 @@ body{background:#eef3ff;color:var(--text)}
     opacity:.12;-webkit-print-color-adjust:exact;print-color-adjust:exact
   }
 }
+
+
+/* Print fix: retain the actual IRF mark and showroom identity. */
+@media print {
+  body:not(.print-receipt-mode) #appShell {
+    position:relative!important;
+    isolation:isolate;
+  }
+  body:not(.print-receipt-mode) #appShell::before {
+    content:"ISLAM RAAFAT AL-FAYED MOTORS"!important;
+    position:fixed!important;
+    z-index:0!important;
+    top:48%!important;
+    left:50%!important;
+    transform:translate(-50%,-50%) rotate(-28deg)!important;
+    display:block!important;
+    width:max-content!important;
+    max-width:90vw!important;
+    white-space:nowrap!important;
+    color:#a8792f!important;
+    opacity:.14!important;
+    font:900 32px Arial,sans-serif!important;
+    letter-spacing:2px!important;
+    pointer-events:none!important;
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important;
+  }
+  body:not(.print-receipt-mode) #appShell .topbar {
+    display:flex!important;
+    position:relative!important;
+    z-index:2!important;
+    min-height:62px!important;
+    padding:0 0 12px!important;
+    margin-bottom:16px!important;
+    border-bottom:2px solid #d9c39b!important;
+  }
+  body:not(.print-receipt-mode) #appShell .topbar .brand-lockup {
+    display:flex!important;
+    align-items:center!important;
+    gap:12px!important;
+  }
+  body:not(.print-receipt-mode) #appShell .topbar .brand-mark {
+    display:grid!important;
+    width:42px!important;
+    height:42px!important;
+    border:1px solid #a8792f!important;
+    border-radius:10px!important;
+    background:#fff!important;
+    color:#805515!important;
+    box-shadow:none!important;
+    font-size:19px!important;
+    font-weight:900!important;
+  }
+  body:not(.print-receipt-mode) #appShell .topbar .brand-lockup strong {
+    display:block!important;
+    color:#202b3b!important;
+    font:900 13px Arial,sans-serif!important;
+    letter-spacing:1px!important;
+  }
+  body:not(.print-receipt-mode) #appShell .topbar .brand-lockup span {
+    display:block!important;
+    color:#718096!important;
+    font-size:10px!important;
+  }
+  body:not(.print-receipt-mode) #appShell .topbar .top-actions {
+    display:none!important;
+  }
+  body:not(.print-receipt-mode) #appShell .main-content {
+    position:relative!important;
+    z-index:1!important;
+  }
+}
