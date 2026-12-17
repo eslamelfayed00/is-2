@@ -68,7 +68,7 @@ module.exports=async function handler(req,res){
       return res.status(200).json({ok:true});
     }
     if(body.action==="test"){
-      const result=await sendPush(token,user.id,{title:"تم تفعيل إشعارات IS Motors",body:"هذا إشعار تجريبي للتأكد من وصول التنبيهات إلى هاتفك.",tag:"is-motors-push-test:"+user.id,url:"/"});
+      const result=await sendPush(token,user.id,{title:"تم تفعيل إشعارات ISLAM RAAFAT AL-FAYED MOTORS",body:"هذا إشعار تجريبي للتأكد من وصول التنبيهات إلى هاتفك.",tag:"is-motors-push-test:"+user.id,url:"/"});
       return res.status(200).json({ok:true,...result});
     }
     if(body.action==="deliver"){
@@ -84,7 +84,7 @@ module.exports=async function handler(req,res){
     }
     if(body.action==="notify"){
       if(role!=="admin")return res.status(403).json({error:"هذه العملية متاحة لمدير النظام فقط."});
-      const title=String(body.title||"تنبيه IS Motors").slice(0,160);
+      const title=String(body.title||"تنبيه ISLAM RAAFAT AL-FAYED MOTORS").slice(0,160);
       const message=String(body.body||"يوجد تنبيه جديد في النظام.").slice(0,800);
       const kind=["info","warning","error","finance","system"].includes(body.kind)?body.kind:"info";
       const dedupe=crypto.createHash("sha256").update(user.id+":"+String(body.dedupeKey||title+message)).digest("hex");
