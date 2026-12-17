@@ -2692,6 +2692,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const profitCenter='<section class="panel profit-center-panel section-gap"><div class="section-title-row"><div><h3>مركز الأرباح</h3><p class="panel-note">الأرباح المحاسبية منفصلة عن النقد المحصل والخزينة؛ الأرباح غير المحصلة لا تدخل في السيولة المتاحة للشراء.</p></div><button class="btn btn-primary btn-small" data-action="go-view" data-view="inventory">تفاصيل ربح كل سيارة</button></div><div class="kpi-grid">' +
       kpi("صافي أرباح المعرض",money(m.netProfit),"بعد مصروفات التشغيل والأرباح والخسائر المسجلة","green") +
       kpi("ربح المعرض من السيارات المباعة",money(realizedCarProfit),"بعد حصة الشركاء وقبل مصروفات التشغيل","blue") +
+       kpi("حصة الشركاء من أرباح السيارات",money(m.partnerProfitShare),"مخصومة قبل صافي ربح المعرض","") +
       kpi("أرباح سيارات محصلة نقديًا",money(collectedCarProfit),"من التحصيلات التي تجاوزت تكلفة السيارة","green") +
       kpi("أرباح سيارات لم تُحصّل بعد",money(outstandingCarProfit),"من ربح المعرض المحقق على السيارات","gold") +
       kpi("صافي عمولات الوسطاء",money(m.commissionNet),"الوارد من الوساطة ناقص المنصرف","blue") +
@@ -4345,17 +4346,18 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     } else if(currentView==="reports"){
       const year=reportYear,month=reportMonth;
       const inPeriod=value=>{const date=String(value||"");if(year!=="ALL"&&!date.startsWith(year))return false;if(month!=="ALL"&&!date.startsWith(year+"-"+String(month).padStart(2,"0")))return false;return true;};
-      const periodCars=state.cars.filter(c=>inPeriod(c.date)).filter(isSoldCar);
+      const periodCars=state.cars.filter(c=>isSoldCar(c)&&inPeriod(c.saleDate||c.date));
       const periodExpenses=state.expenses.filter(e=>inPeriod(e.date));
       const categories=new Map();periodExpenses.filter(e=>!isVehiclePrepExpense(e)).forEach(e=>{const key=String(e.category||"غير مصنف");categories.set(key,(categories.get(key)||0)+amount(e.amount));});
       const sales=periodCars.reduce((sum,c)=>sum+amount(c.salePrice),0),cost=periodCars.reduce((sum,c)=>sum+amount(c.purchasePrice)+amount(c.prepCost),0);
        const periodShowroomVehicleProfit=showroomVehicleProfit(periodCars);
       const expTotal=operatingExpenseTotal(periodExpenses);
+       const partnerProfitShare=(sales-cost)-periodShowroomVehicleProfit;
       const periodCapital=state.capital.filter(c=>inPeriod(c.date));
        const showroomNet=periodShowroomVehicleProfit-expTotal+periodCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-periodCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
        const reportCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>inPeriod(tx.transaction_date)));
        const net=showroomNet+reportCommissionNet;
-       rows=[{البند:"إيرادات البيع",المبلغ:sales},{البند:"تكلفة السيارات المباعة",المبلغ:cost},{البند:"مجمل الربح",المبلغ:sales-cost},{البند:"مصروفات التشغيل",المبلغ:expTotal},{البند:"صافي أرباح المعرض",المبلغ:showroomNet},{البند:"صافي عمولات الوساطة",المبلغ:reportCommissionNet},{البند:"إجمالي النتيجة مع الوساطة",المبلغ:net},...Array.from(categories.entries()).map(item=>({البند:"مصروف: "+item[0],المبلغ:item[1]}))];
+       rows=[{البند:"إيرادات البيع",المبلغ:sales},{البند:"تكلفة السيارات المباعة",المبلغ:cost},{البند:"مجمل الربح قبل حصة الشركاء",المبلغ:sales-cost},{البند:"حصة الشركاء من أرباح السيارات",المبلغ:partnerProfitShare},{البند:"ربح المعرض من السيارات بعد حصة الشركاء",المبلغ:periodShowroomVehicleProfit},{البند:"مصروفات التشغيل",المبلغ:expTotal},{البند:"صافي أرباح المعرض",المبلغ:showroomNet},{البند:"صافي عمولات الوساطة",المبلغ:reportCommissionNet},{البند:"إجمالي النتيجة مع الوساطة",المبلغ:net},...Array.from(categories.entries()).map(item=>({البند:"مصروف: "+item[0],المبلغ:item[1]}))];
       filename="تقرير-"+(year==="ALL"?"كل-السنوات":year)+(month==="ALL"?"":"-"+String(month).padStart(2,"0"))+".csv";
     } else { toast("افتح صفحة بيانات أولاً لتصديرها.","error"); return; }
     if (!rows.length) { toast("لا توجد بيانات للتصدير.","error"); return; }
