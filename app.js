@@ -5265,7 +5265,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     // A null INITIAL_SESSION can arrive while Supabase is restoring storage.
     // Only an explicit SIGNED_OUT event should clear the active app session.
     if(event==="SIGNED_OUT"){session=null;role=null;showLogin();return;}
-    if(authSession && (event==="INITIAL_SESSION" || event==="TOKEN_REFRESHED")) {
+    if(authSession && event==="INITIAL_SESSION") {
       setTimeout(()=>boot(authSession),0);
     }
   });
