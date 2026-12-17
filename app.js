@@ -1083,6 +1083,9 @@
     const partnerProfits=expected.map(x=>Object.assign({},x,{profit:x.expectedProfit*factor})),partnerProfit=partnerProfits.reduce((s,x)=>s+x.profit,0);
     return {cost,profit,sharePercent:singlePartner?allocations[0].sharePercent:0,partnerProfit,partnerProfits,showroomProfit:isSoldCar(car)?profit-partnerProfit:0,showPartner:allocations.length>0,allocations,inferred:false};
   }
+  function showroomVehicleProfit(cars) {
+    return (cars||[]).filter(isSoldCar).reduce((sum,car)=>sum+carProfitDetails(car).showroomProfit,0);
+  }
   function showroomCapitalSummary() {
     const opening=amount(state.appSettings&&state.appSettings.showroomCapitalOpening);let committed=0,earned=0,profit=0;
     (state.cars||[]).forEach(car=>{const d=carProfitDetails(car),partnerCapital=d.allocations.reduce((s,x)=>s+x.contribution,0),funded=Math.max(0,amount(car.purchasePrice)-partnerCapital);if(isSoldCar(car)){earned+=funded;profit+=d.showroomProfit;}else committed+=funded;});
@@ -1442,6 +1445,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const soldCost = sold.reduce((sum,c) => sum + amount(c.purchasePrice) + amount(c.prepCost), 0);
     const purchase = cars.reduce((sum,c) => sum + amount(c.purchasePrice) + amount(c.prepCost), 0);
     const profit = sales - soldCost;
+    const showroomVehicleNetProfit = showroomVehicleProfit(sold);
+    const partnerProfitShare = profit-showroomVehicleNetProfit;
     const carRemainingTotal = cars.reduce((sum,c) => sum + carRemaining(c), 0);
     const receivableDebts = (state.debts || []).filter(d => String(d.nature || "").includes("لنا")).reduce((sum,d)=>sum+debtRemaining(d),0);
     const payableDebts = (state.debts || []).filter(d => String(d.nature || "").includes("علينا")).reduce((sum,d)=>sum+debtRemaining(d),0);
@@ -1454,11 +1459,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const commissionNet = commissionNetForTransactions(financialTransactions);
     const capitalNet = capitalIn-capitalOut+profitLossNet;
     const financeCommissionIncomeTotal=(state.financeCommissions||[]).filter(x=>x.status!=="cancelled").reduce((s,x)=>s+amount(x.commissionAmount),0);
-    const netProfit = profit-expenses+profitLossNet+financeCommissionIncomeTotal;
+    const netProfit = showroomVehicleNetProfit-expenses+profitLossNet+financeCommissionIncomeTotal;
     const totalResultIncludingBrokerage = netProfit+commissionNet;
     return {
       cars:cars.length, inventory:inventory.length, sold:sold.length,
-      sales, salesCollected, soldCost, purchase, profit, grossProfit:profit, netProfit, totalResultIncludingBrokerage,
+      sales, salesCollected, soldCost, purchase, profit, grossProfit:profit, showroomVehicleNetProfit, partnerProfitShare, netProfit, totalResultIncludingBrokerage,
       carRemainingTotal, receivableDebts, payableDebts, expenses, capitalIn, capitalOut,
       profitFromPeople, lossToPeople, profitLossNet, commissionNet, financeCommissionIncomeTotal, capitalNet,
       totalReceivables:carRemainingTotal+receivableDebts
@@ -1670,10 +1675,12 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const profitFromPeople = rows.capital.filter(entry=>entry.profitLossType==="ربح من شخص").reduce((sum,entry)=>sum+amount(entry.profitLossAmount),0);
     const lossToPeople = rows.capital.filter(entry=>entry.profitLossType==="خسارة لشخص").reduce((sum,entry)=>sum+amount(entry.profitLossAmount),0);
     const grossProfit = sales-soldCost;
+    const showroomVehicleNetProfit = showroomVehicleProfit(sold);
+    const partnerProfitShare = grossProfit-showroomVehicleNetProfit;
     const periodCommissionTransactions=(financialTransactions||[]).filter(tx=>tx.transaction_date>=startDate&&tx.transaction_date<=endDate);
     const commissionNet=commissionNetForTransactions(periodCommissionTransactions);
     const financeCommissionIncome=fcIncome(startDate,endDate);
-    const netResult = grossProfit-operatingExpenses+profitFromPeople-lossToPeople+financeCommissionIncome;
+    const netResult = showroomVehicleNetProfit-operatingExpenses+profitFromPeople-lossToPeople+financeCommissionIncome;
     const totalResultIncludingBrokerage = netResult+commissionNet;
     const carReceivables = sold.reduce((sum,car)=>sum+carRemaining(car),0);
     const receivableDebts = rows.debts.filter(debt=>String(debt.nature||"").includes("لنا")).reduce((sum,debt)=>sum+debtRemaining(debt),0);
@@ -1707,7 +1714,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const cashDifferenceTotal=reconciliations.reduce((sum,item)=>sum+amount(item.cash_difference),0);
     return {
       label,startDate,endDate,
-      profitBreakdownVersion:4,
+      profitBreakdownVersion:5,
       calculatedAt:new Date().toISOString(),
       counts:{
         cars:rows.cars.length,soldCars:sold.length,inventoryCars:inventory.length,
@@ -1717,7 +1724,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         cashReconciliations:reconciliations.length,unreconciledCashDays:unreconciledCashDates.length
       },
       sales,soldCost,allPurchaseCost,inventoryCost,
-      grossProfit,operatingExpenses,profitFromPeople,lossToPeople,financeCommissionIncome,commissionNet,netResult,totalResultIncludingBrokerage,
+      grossProfit,showroomVehicleNetProfit,partnerProfitShare,operatingExpenses,profitFromPeople,lossToPeople,financeCommissionIncome,commissionNet,netResult,totalResultIncludingBrokerage,
       carReceivables,receivableDebts,payableDebts,totalReceivables:carReceivables+receivableDebts,
       carPaidToDate,capitalIn,capitalOut,capitalNet:capitalIn-capitalOut+profitFromPeople-lossToPeople,
       cashIn,cashOut,cashNet:cashIn-cashOut,bankIn,bankOut,bankNet:bankIn-bankOut,
@@ -3467,7 +3474,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     );
     const collectionsInPeriod=collectionTransactions.reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
      const financeCommissionIncomeForPeriod=(state.financeCommissions||[]).filter(x=>x.status!=="cancelled"&&inPeriod(x.disbursedDate)).reduce((s,x)=>s+amount(x.commissionAmount),0);
-    const net = gross-expenseTotal+profitFromPeople-lossToPeople+financeCommissionIncomeForPeriod;
+    const showroomVehicleNetProfit=showroomVehicleProfit(sold);
+     const partnerProfitShare=gross-showroomVehicleNetProfit;
+     const net = showroomVehicleNetProfit-expenseTotal+profitFromPeople-lossToPeople+financeCommissionIncomeForPeriod;
      const totalResultIncludingBrokerage=net+commissionNet;
     let comparisonData=null,comparisonLabel="";
     if(reportYear!=="ALL"&&reportMonth!=="ALL"){
@@ -3479,7 +3488,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const prevExpenses=operatingExpenseTotal(state.expenses.filter(e=>String(e.date||"").startsWith(prevKey)));
       const prevCapital=state.capital.filter(c=>String(c.date||"").startsWith(prevKey));
       const prevCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>String(tx.transaction_date||"").startsWith(prevKey)));
-       const prevNet=prevRevenue-prevCost-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const prevVehicleProfit=showroomVehicleProfit(prevSold);
+       const prevNet=prevVehicleProfit-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
        comparisonData={revenue:prevRevenue,expenses:prevExpenses,net:prevNet,commissionNet:prevCommissionNet};
       comparisonLabel="مقارنة بالشهر السابق ("+prevKey+")";
     }else if(reportYear!=="ALL"&&reportMonth==="ALL"){
@@ -3490,7 +3500,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const prevExpenses=operatingExpenseTotal(state.expenses.filter(e=>String(e.date||"").startsWith(prevYear)));
       const prevCapital=state.capital.filter(c=>String(c.date||"").startsWith(prevYear));
       const prevCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>String(tx.transaction_date||"").startsWith(prevYear)));
-       const prevNet=prevRevenue-prevCost-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const prevVehicleProfit=showroomVehicleProfit(prevSold);
+       const prevNet=prevVehicleProfit-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
        comparisonData={revenue:prevRevenue,expenses:prevExpenses,net:prevNet,commissionNet:prevCommissionNet};
       comparisonLabel="مقارنة بالسنة السابقة ("+prevYear+")";
     }
@@ -4338,9 +4349,10 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const periodExpenses=state.expenses.filter(e=>inPeriod(e.date));
       const categories=new Map();periodExpenses.filter(e=>!isVehiclePrepExpense(e)).forEach(e=>{const key=String(e.category||"غير مصنف");categories.set(key,(categories.get(key)||0)+amount(e.amount));});
       const sales=periodCars.reduce((sum,c)=>sum+amount(c.salePrice),0),cost=periodCars.reduce((sum,c)=>sum+amount(c.purchasePrice)+amount(c.prepCost),0);
+       const periodShowroomVehicleProfit=showroomVehicleProfit(periodCars);
       const expTotal=operatingExpenseTotal(periodExpenses);
       const periodCapital=state.capital.filter(c=>inPeriod(c.date));
-       const showroomNet=sales-cost-expTotal+periodCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-periodCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const showroomNet=periodShowroomVehicleProfit-expTotal+periodCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-periodCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
        const reportCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>inPeriod(tx.transaction_date)));
        const net=showroomNet+reportCommissionNet;
        rows=[{البند:"إيرادات البيع",المبلغ:sales},{البند:"تكلفة السيارات المباعة",المبلغ:cost},{البند:"مجمل الربح",المبلغ:sales-cost},{البند:"مصروفات التشغيل",المبلغ:expTotal},{البند:"صافي أرباح المعرض",المبلغ:showroomNet},{البند:"صافي عمولات الوساطة",المبلغ:reportCommissionNet},{البند:"إجمالي النتيجة مع الوساطة",المبلغ:net},...Array.from(categories.entries()).map(item=>({البند:"مصروف: "+item[0],المبلغ:item[1]}))];
