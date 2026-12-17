@@ -758,6 +758,7 @@
   }
 
   async function insertFinancialTransaction(payload) {
+    if(isPeriodLocked(payload&&payload.transaction_date))throw new Error("تاريخ الحركة داخل فترة مقفلة؛ أعد فتح الفترة بسبب موثّق أولاً.");
     const row=Object.assign({
       user_id:session.user.id,created_by:session.user.id,source_key:"manual:"+makeId()
     },payload);
@@ -4882,7 +4883,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     }
   });
   $("mainContent").addEventListener("change",(event)=>{
-    if(event.target.id==="cashbookYear") { cashbookYear=event.target.value;cashbookDay="";render(); }
+    if(event.target.id==="cashbookYear") { cashbookYear=event.target.value;if(cashbookYear==="ALL")cashbookMonth="ALL";cashbookDay="";render(); }
     if(event.target.id==="cashbookMonth") { cashbookMonth=event.target.value;cashbookDay="";render(); }
     if(event.target.id==="cashbookDay") { cashbookDay=event.target.value||"";render(); }
     if(event.target.id==="reportYear") { reportYear=event.target.value; if(reportYear==="ALL") reportMonth="ALL"; render(); }
