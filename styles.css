@@ -1258,3 +1258,10 @@ body{background:#eef3ff;color:var(--text)}
 @media(max-width:1180px){.visual-primary-grid{grid-template-columns:1.2fr 1fr}.showroom-promo{grid-column:1/-1;min-height:150px}.visual-secondary-grid{grid-template-columns:1fr 1fr}.recent-visual-panel{grid-column:1/-1}}
 @media(max-width:760px){.topbar{background:#0a285f;border-radius:0 0 14px 14px;padding:9px 12px}.brand-lockup{min-width:0}.admin-layout{grid-template-columns:1fr}.visual-primary-grid,.visual-secondary-grid{grid-template-columns:1fr}.showroom-promo,.recent-visual-panel{grid-column:auto}.monthly-bars{height:165px}.month-bar-pair{height:125px}.visual-tx-head,.visual-tx-row{grid-template-columns:62px 54px minmax(0,1fr) 88px;gap:5px;font-size:9px}.expense-donut{width:120px;height:120px;flex-basis:120px}.showroom-hero{min-height:84px;padding:12px;gap:8px}.hero-brand{font-size:18px}.hero-message strong{font-size:15px}.hero-message span{font-size:9px}.hero-date{font-size:9px;padding:7px}}
 @media(max-width:480px){.kpi{min-height:98px;padding:11px}.kpi .value,.kpi.blue .value,.kpi.green .value,.kpi.red .value,.kpi.gold .value{font-size:17px}.panel{padding:13px}.visual-panel-title h3{font-size:14px}.month-column small{font-size:8px}.visual-tx-head,.visual-tx-row{grid-template-columns:55px 48px minmax(0,1fr) 78px}}
+
+/* Photo-led showroom header: keep the headline readable over the vehicle image. */
+.showroom-hero{background-image:linear-gradient(90deg,rgba(5,18,43,.88) 0%,rgba(7,35,75,.70) 48%,rgba(7,35,75,.30) 100%),url("https://images.pexels.com/photos/30360248/pexels-photo-30360248.jpeg");background-size:cover;background-position:center 52%}
+.showroom-hero .hero-message{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+.showroom-hero .hero-message span{color:#f2f6ff}
+.showroom-hero .hero-date{color:#102b55;background:rgba(255,255,255,.88);backdrop-filter:blur(6px)}
+@media(max-width:760px){.showroom-hero{background-position:center 55%}}
