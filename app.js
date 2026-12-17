@@ -5170,6 +5170,57 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   window.addEventListener("online",()=>{if(role==="admin")setSync("متصل","");});
   window.addEventListener("offline",()=>setSync("لا يوجد اتصال","offline"));
 
+  // Draggable page scrollbar: controls the entire document, not an inner panel.
+  (function initWholePageScrollbar(){
+    const track=$("pageScrollTrack"),thumb=$("pageScrollThumb"),shell=$("appShell");
+    if(!track||!thumb||!shell)return;
+    let dragging=false,pointerId=null,dragOffset=0;
+    const maxScroll=()=>Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+    function sync(){
+      const max=maxScroll(),visible=!shell.hidden&&max>2;
+      track.hidden=!visible;
+      if(!visible)return;
+      const rect=track.getBoundingClientRect(),trackHeight=Math.max(1,rect.height-4);
+      const thumbHeight=Math.max(38,Math.min(trackHeight,trackHeight*(window.innerHeight/Math.max(window.innerHeight,document.documentElement.scrollHeight))));
+      const travel=Math.max(0,trackHeight-thumbHeight),ratio=max?Math.min(1,Math.max(0,window.scrollY/max)):0;
+      thumb.style.height=thumbHeight+"px";
+      thumb.style.top=(2+travel*ratio)+"px";
+      thumb.setAttribute("aria-valuenow",String(Math.round(ratio*100)));
+    }
+    function moveTo(clientY,offset){
+      const rect=track.getBoundingClientRect(),thumbHeight=thumb.getBoundingClientRect().height;
+      const travel=Math.max(1,rect.height-4-thumbHeight);
+      const position=Math.min(travel,Math.max(0,clientY-rect.top-2-offset));
+      window.scrollTo({top:(position/travel)*maxScroll(),behavior:"auto"});
+    }
+    thumb.addEventListener("pointerdown",event=>{
+      if(track.hidden)return;
+      dragging=true;pointerId=event.pointerId;
+      dragOffset=event.clientY-thumb.getBoundingClientRect().top;
+      thumb.setPointerCapture(pointerId);event.preventDefault();
+    });
+    thumb.addEventListener("pointermove",event=>{if(dragging&&event.pointerId===pointerId)moveTo(event.clientY,dragOffset);});
+    function stopDrag(event){if(!dragging||event.pointerId!==pointerId)return;dragging=false;pointerId=null;}
+    thumb.addEventListener("pointerup",stopDrag);thumb.addEventListener("pointercancel",stopDrag);
+    track.addEventListener("pointerdown",event=>{
+      if(event.target===thumb||track.hidden)return;
+      moveTo(event.clientY,thumb.getBoundingClientRect().height/2);
+    });
+    thumb.addEventListener("keydown",event=>{
+      const step=event.shiftKey?Math.max(100,window.innerHeight*.8):Math.max(40,window.innerHeight*.12);
+      if(event.key==="ArrowDown"||event.key==="PageDown"){window.scrollBy(0,step);event.preventDefault();}
+      else if(event.key==="ArrowUp"||event.key==="PageUp"){window.scrollBy(0,-step);event.preventDefault();}
+      else if(event.key==="Home"){window.scrollTo(0,0);event.preventDefault();}
+      else if(event.key==="End"){window.scrollTo(0,maxScroll());event.preventDefault();}
+    });
+    window.addEventListener("scroll",sync,{passive:true});
+    window.addEventListener("resize",sync);
+    window.addEventListener("load",sync);
+    if(typeof MutationObserver!=="undefined")new MutationObserver(sync).observe(shell,{attributes:true,attributeFilter:["hidden"]});
+    if(typeof ResizeObserver!=="undefined")new ResizeObserver(sync).observe(document.body);
+    sync();
+  })();
+
   (async function start(){
     try{
       if(!window.supabase || !window.supabase.createClient) throw new Error("تعذر تحميل مكتبة الاتصال. أعد تحميل الصفحة.");
