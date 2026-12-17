@@ -585,15 +585,99 @@
     return base;
   }
 
+
+  function showAdminTotpPanel(mode, details) {
+    $("bootScreen").hidden = true;
+    $("loginScreen").hidden = false;
+    $("appShell").hidden = true;
+    $("employeeShell").hidden = true;
+    const loginCard = $("loginScreen").querySelector(".auth-card");
+    if (loginCard) loginCard.hidden = true;
+    let panel = $("adminMfaPanel");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "adminMfaPanel";
+      panel.className = "auth-card";
+      panel.style.cssText = "width:min(100% - 32px,480px);margin:24px auto;background:#fff;border:1px solid #dce5f2;border-radius:22px;padding:26px;box-shadow:0 18px 55px rgba(25,55,95,.12);text-align:center";
+      $("loginScreen").appendChild(panel);
+    }
+    const setup = mode === "enroll";
+    panel.innerHTML = '<div class="brand-mark large">IRF</div><p class="eyebrow">ISLAM RAAFAT AL-FAYED MOTORS</p><h1 style="font-size:22px;margin:12px 0"> '+(setup?'تفعيل التحقق بخطوتين':'تأكيد هوية مدير النظام')+'</h1><p class="muted" style="line-height:1.8">'+(setup?'افتح Google Authenticator واضغط (+) ثم «مسح رمز QR» لإضافة حساب المعرض.':'افتح Google Authenticator واكتب رمز التحقق الحالي المكوّن من 6 أرقام.')+'</p>' +
+      (setup?'<img id="adminMfaQr" alt="رمز QR لربط Google Authenticator" style="width:220px;height:220px;max-width:100%;margin:14px auto;display:block;background:#fff;padding:8px;border:1px solid #e5eaf1;border-radius:12px">':'')+
+      '<form id="adminMfaVerifyForm" class="form-stack" style="text-align:right"><label>رمز التحقق من التطبيق<input id="adminMfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000" dir="ltr" style="text-align:center;letter-spacing:8px;font-size:24px"></label><button id="adminMfaVerifyBtn" class="btn btn-primary btn-wide" type="submit">'+(setup?'تأكيد الربط وفتح لوحة الإدارة':'تحقق وافتح لوحة الإدارة')+'</button><p id="adminMfaError" class="form-error" role="alert"></p></form><button id="adminMfaLogoutBtn" class="btn btn-ghost btn-small" type="button" style="margin-top:12px">إلغاء وتسجيل الخروج</button>';
+    if (setup && details && details.qrCode) $("adminMfaQr").src = details.qrCode;
+    $("adminMfaVerifyForm").onsubmit = async (event) => {
+      event.preventDefault();
+      const button=$("adminMfaVerifyBtn"), error=$("adminMfaError"), code=$("adminMfaCode").value.replace(/\D/g,"");
+      error.textContent="";
+      if(!/^\d{6}$/.test(code)){error.textContent="اكتب الرمز المكوّن من 6 أرقام.";return;}
+      button.disabled=true;button.textContent="جارٍ التحقق...";
+      try {
+        const challenge=await db.auth.mfa.challenge({factorId:details.factorId});
+        if(challenge.error) throw challenge.error;
+        const verified=await db.auth.mfa.verify({factorId:details.factorId,challengeId:challenge.data.id,code});
+        if(verified.error) throw verified.error;
+        const refreshed=await db.auth.refreshSession();
+        if(refreshed.error) throw refreshed.error;
+        const assurance=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+        if(assurance.error) throw assurance.error;
+        if(assurance.data.currentLevel!=="aal2") throw new Error("لم يكتمل التحقق بخطوتين. حاول مرة أخرى.");
+        const activeSession=refreshed.data.session;
+        session=activeSession;
+        role=null;
+        panel.remove();
+        if(loginCard) loginCard.hidden=false;
+        await boot(activeSession);
+      } catch(error) {
+        $("adminMfaError").textContent=error.message||"تعذر التحقق من الرمز. تأكد من الوقت وحاول مرة أخرى.";
+        $("adminMfaCode").value="";
+        $("adminMfaCode").focus();
+      } finally {
+        if($("adminMfaVerifyBtn")){ $("adminMfaVerifyBtn").disabled=false; $("adminMfaVerifyBtn").textContent=setup?"تأكيد الربط وفتح لوحة الإدارة":"تحقق وافتح لوحة الإدارة"; }
+      }
+    };
+    $("adminMfaLogoutBtn").onclick=async()=>{await db.auth.signOut();session=null;role=null;panel.remove();if(loginCard)loginCard.hidden=false;showLogin();};
+    setTimeout(()=>{const input=$("adminMfaCode");if(input)input.focus();},50);
+  }
+
+  async function enforceAdminTotp(authSession) {
+    const assurance=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(assurance.error) throw assurance.error;
+    if(assurance.data.currentLevel==="aal2") return true;
+    const listed=await db.auth.mfa.listFactors();
+    if(listed.error) throw listed.error;
+    const verified=(listed.data.totp||[]).find(f=>f.status==="verified");
+    if(verified) {
+      showAdminTotpPanel("challenge",{factorId:verified.id});
+      return false;
+    }
+    const pending=(listed.data.totp||[]).filter(f=>f.status!=="verified");
+    for(const factor of pending) {
+      const removed=await db.auth.mfa.unenroll({factorId:factor.id});
+      if(removed.error) throw removed.error;
+    }
+    const enrolled=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"Google Authenticator - IS Motors Admin"});
+    if(enrolled.error) throw enrolled.error;
+    if(!enrolled.data || !enrolled.data.id || !enrolled.data.totp || !enrolled.data.totp.qr_code) throw new Error("تعذر إنشاء رمز الربط. حاول إعادة تحميل الصفحة.");
+    showAdminTotpPanel("enroll",{factorId:enrolled.data.id,qrCode:enrolled.data.totp.qr_code});
+    return false;
+  }
+
   async function boot(authSession) {
     if (!authSession || !authSession.user) return showLogin();
-    if (saving || (session && session.user && session.user.id === authSession.user.id && role)) return;
+    if (saving || (session && session.user && session.user.id === authSession.user.id && session.access_token === authSession.access_token && role)) return;
     showLoading("جارٍ التحقق من صلاحية الحساب...");
     session = authSession;
     try {
       const roleResult = await db.rpc("get_my_is_motors_role");
       if (roleResult.error) throw roleResult.error;
       role = roleResult.data;
+      if (role === "admin") {
+        const mfaReady = await enforceAdminTotp(authSession);
+        if (!mfaReady) return;
+        const refreshedAuth = await db.auth.getSession();
+        if (refreshedAuth.data && refreshedAuth.data.session) { authSession = refreshedAuth.data.session; session = authSession; }
+      }
       isCashbookOwner = false;
       if (role === "admin") {
         try {
