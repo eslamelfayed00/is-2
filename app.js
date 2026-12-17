@@ -1664,7 +1664,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function badge(text, cls) { return '<span class="badge ' + (cls || "") + '">' + esc(text) + '</span>'; }
   function heading(title, subtitle, action) {
-    return '<div class="page-heading"><div><h2>' + esc(title) + '</h2><p>' + esc(subtitle || "") + '</p></div><div class="page-actions">' + (action || "") + '</div></div>';
+    const actions=String(action||"");
+    const printButton=actions.includes('data-action="print"')?"":'<button class="btn btn-outline btn-small" data-action="print" type="button">طباعة / حفظ PDF</button>';
+    return '<div class="page-heading"><div><h2>' + esc(title) + '</h2><p>' + esc(subtitle || "") + '</p></div><div class="page-actions">' + actions + printButton + '</div></div>';
   }
   function kpi(label,value,hint,cls) {
     const previewLabels=new Set(["إيرادات المبيعات","المبالغ المتبقية","متبقي السيارات","الذمم المستحقة لنا"]);
