@@ -840,7 +840,9 @@ button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.15);transform:n
 
 /* Phase 5 — financial receipts */
 .print-receipt{display:none}
-.receipt-sheet{max-width:760px;margin:0 auto;padding:30px;color:#202b3b;background:#fff;font-family:"Cairo",sans-serif;direction:rtl}
+.receipt-sheet{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:0 auto;padding:30px;color:#202b3b;background:#fff;font-family:"Cairo",sans-serif;direction:rtl}
+.receipt-sheet::before{content:"ISLAM RAAFAT AL-FAYED MOTORS";position:absolute;z-index:0;top:48%;left:50%;transform:translate(-50%,-50%) rotate(-28deg);font-family:Arial,sans-serif;font-size:clamp(28px,6vw,58px);font-weight:900;letter-spacing:2px;white-space:nowrap;color:#b98c45;opacity:.075;pointer-events:none}
+.receipt-sheet>*{position:relative;z-index:1}
 .receipt-brand{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:2px solid #d9c39b}
 .receipt-brand strong,.receipt-brand span{display:block}
 .receipt-brand strong{font-size:17px;letter-spacing:1px}
