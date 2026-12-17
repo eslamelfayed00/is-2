@@ -1823,7 +1823,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       ["إيرادات بيع السيارات",snapshot.sales,"positive","مجموع أسعار السيارات التي تم بيعها فعليًا خلال الفترة بحسب تاريخ البيع."],
       ["تكلفة السيارات المباعة",snapshot.soldCost,"","الشراء والتجهيز للسيارات المباعة في الفترة."],
       ["المخزون غير المباع",snapshot.inventoryCost,"","قيمة الشراء والتجهيز للسيارات التي لم تُسجل كمباعة."],
-      ["مجمل ربح أو خسارة السيارات",snapshot.grossProfit,snapshot.grossProfit>=0?"positive":"negative","الإيرادات ناقص تكلفة السيارات المباعة."],
+      ["مجمل ربح أو خسارة السيارات قبل حصة الشركاء",snapshot.grossProfit,snapshot.grossProfit>=0?"positive":"negative","الإيرادات ناقص تكلفة السيارات المباعة."],
+      ["حصة الشركاء من أرباح السيارات",snapshot.partnerProfitShare||0,"","تُخصم من مجمل الربح للوصول إلى ربح المعرض."],
+      ["ربح المعرض من السيارات بعد حصة الشركاء",snapshot.showroomVehicleNetProfit||0,(snapshot.showroomVehicleNetProfit||0)>=0?"positive":"negative","ربح السيارات الذي يخص المعرض قبل مصروفات التشغيل."],
       ["مصروفات التشغيل",snapshot.operatingExpenses,"negative","مجموع المصروفات المسجلة في الفترة."],
       ["أرباح من أشخاص",snapshot.profitFromPeople,"positive","الأرباح الإضافية المسجلة في حركة رأس المال."],
       ["خسائر لأشخاص",snapshot.lossToPeople,"negative","الخسائر الإضافية المسجلة في حركة رأس المال."],
@@ -3529,7 +3531,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       kpi("إيرادات بيع السيارات",money(revenue),"السيارات المسجلة كمباعة بتاريخ البيع داخل الفترة","green") +
       kpi("التحصيلات الفعلية خلال الفترة",money(collectionsInPeriod),"دفعات العملاء المسجلة في دفتر الحركة","blue") +
       kpi("تكلفة السيارات المباعة",money(cost),"شراء وتجهيز السيارات المباعة","") +
-      kpi("مجمل ربح / خسارة السيارات",money(gross),"قبل المصروفات التشغيلية",gross>=0?"gold":"red") +
+      kpi("مجمل ربح / خسارة السيارات",money(gross),"قبل خصم حصة الشركاء والمصروفات",gross>=0?"gold":"red") +
+      kpi("حصة الشركاء من أرباح السيارات",money(partnerProfitShare),"تُخصم قبل صافي ربح المعرض","") +
       kpi("مصروفات الفترة",money(expenseTotal),"مصروفات التشغيل","red") +
        kpi("عمولات التمويل المستحقة",money(financeCommissionIncomeForPeriod),"بعد صرف التمويل","green") +
        kpi("صافي أرباح المعرض",money(net),"دون عمولات الوساطة",net>=0?"green":"red") +
