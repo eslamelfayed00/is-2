@@ -1,7 +1,7 @@
 self.addEventListener("push",event=>{
-  let data={title:"تنبيه IS Motors",body:"يوجد تنبيه جديد في النظام.",url:"/"};
+  let data={title:"تنبيه ISLAM RAAFAT AL-FAYED MOTORS",body:"يوجد تنبيه جديد في النظام.",url:"/"};
   try{if(event.data)data=Object.assign(data,event.data.json());}catch(_){}
-  event.waitUntil(self.registration.showNotification(data.title||"تنبيه IS Motors",{
+  event.waitUntil(self.registration.showNotification(data.title||"تنبيه ISLAM RAAFAT AL-FAYED MOTORS",{
     body:data.body||"يوجد تنبيه جديد في النظام.",
     tag:data.tag||"is-motors-alert",
     renotify:false,
