@@ -272,6 +272,7 @@
   let adminCustodyMonthlyClosures = [];
   let expenseReviewerTab = "expenses";
   let expenseLedgerMonth = "";
+  let expenseLedgerDay = "";
   let expenseFilters={from:"",to:"",category:"",employee:""};
   let expenseReportMode="daily";
   let expenseReportValue="";
@@ -2785,18 +2786,29 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   function renderAdminExpenses(){
     const month=selectedExpenseLedgerMonth();
     const all=(state.expenses||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-    const monthRows=all.filter(x=>String(x.date||"").slice(0,7)===month);
+    const match=/^(\d{4})-(\d{2})$/.exec(month);
+    const year=match?match[1]:String(cairoToday()).slice(0,4);
+    const monthNumber=match?match[2]:String(cairoToday()).slice(5,7);
+    const selectedDay=expenseLedgerDay?String(expenseLedgerDay).slice(8,10):"";
+    const daysInMonth=new Date(Number(year),Number(monthNumber),0).getDate();
+    const years=[...new Set(all.map(x=>String(x.date||"").slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort((a,b)=>b.localeCompare(a));
+    if(!years.includes(year))years.unshift(year);
+    const yearOptions=years.map(y=>'<option value="'+esc(y)+'"'+(y===year?' selected':'')+'>'+esc(y)+'</option>').join("");
+    const monthNames=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+    const monthOptions=monthNames.map((name,i)=>{const v=String(i+1).padStart(2,"0");return '<option value="'+v+'"'+(v===monthNumber?' selected':'')+'>'+name+'</option>';}).join("");
+    const dayOptions='<option value="">كل أيام الشهر</option>'+Array.from({length:daysInMonth},(_,i)=>{const d=String(i+1).padStart(2,"0");return '<option value="'+d+'"'+(d===selectedDay?' selected':'')+'>'+(i+1)+'</option>';}).join("");
+    const periodRows=all.filter(x=>String(x.date||"").slice(0,7)===month&&(!expenseLedgerDay||String(x.date||"").slice(0,10)===expenseLedgerDay));
     const q=($("globalSearch").value||"").trim().toLowerCase();
-    const rows=q?monthRows.filter(item=>Object.values(item).some(v=>String(v==null?"":v).toLowerCase().includes(q))):monthRows;
-    const total=monthRows.reduce((sum,x)=>sum+amount(x.amount),0);
-    const categories=[...new Set(monthRows.map(x=>String(x.category||"غير مصنف")))].sort();
-    const breakdown=categories.map(category=>'<div class="summary-line"><span>'+esc(category)+' · '+monthRows.filter(x=>String(x.category||"غير مصنف")===category).length+' حركة</span><strong>'+money(monthRows.filter(x=>String(x.category||"غير مصنف")===category).reduce((sum,x)=>sum+amount(x.amount),0))+'</strong></div>').join("");
+    const rows=q?periodRows.filter(item=>Object.values(item).some(v=>String(v==null?"":v).toLowerCase().includes(q))):periodRows;
+    const total=periodRows.reduce((sum,x)=>sum+amount(x.amount),0);
+    const categories=[...new Set(periodRows.map(x=>String(x.category||"غير مصنف")))].sort();
+    const breakdown=categories.map(category=>'<div class="summary-line"><span>'+esc(category)+' · '+periodRows.filter(x=>String(x.category||"غير مصنف")===category).length+' حركة</span><strong>'+money(periodRows.filter(x=>String(x.category||"غير مصنف")===category).reduce((sum,x)=>sum+amount(x.amount),0))+'</strong></div>').join("");
+    const periodTitle=expenseLedgerDay?expenseLedgerDay:expenseMonthTitle(month);
     const add='<button class="btn btn-primary btn-small" data-action="add" data-collection="expenses">+ إضافة مصروف</button>';
-    return heading("مصروفات التشغيل","سجل المصروفات مرتب حسب الشهر والسنة، مع إمكانية الرجوع لأي شهر سابق أو التقدم للشهر التالي.",add)+
-      '<section class="panel section-gap"><h3>كشف مصروفات '+esc(expenseMonthTitle(month))+'</h3>'+expenseMonthNavigator(month)+'<div class="kpi-grid">'+kpi("إجمالي مصروفات الشهر",money(total),monthRows.length+" مصروف مسجل","red")+kpi("عدد المصروفات",monthRows.length,"كل الحركات المسجلة في الشهر","")+'</div><div class="summary-list section-gap">'+(breakdown||'<p class="muted">لا توجد مصروفات مسجلة في هذا الشهر.</p>')+'</div></section>'+
-      (rows.length?'<div class="data-list">'+rows.map(expenseCard).join("")+'</div>':empty(q?"لا توجد مصروفات مطابقة للبحث في الشهر المحدد.":"لا توجد مصروفات مسجلة في هذا الشهر."));
+    return heading("مصروفات التشغيل","اختر السنة والشهر واليوم لعرض المصروفات المسجلة في الفترة المطلوبة.",add)+
+      '<section class="panel section-gap"><h3>كشف المصروفات — '+esc(periodTitle)+'</h3><div class="form-grid three"><label>السنة<select id="expenseFilterYear" class="search-input">'+yearOptions+'</select></label><label>الشهر<select id="expenseFilterMonth" class="search-input">'+monthOptions+'</select></label><label>يوم محدد<select id="expenseFilterDay" class="search-input">'+dayOptions+'</select></label></div><div class="kpi-grid section-gap">'+kpi("إجمالي المصروفات",money(total),periodRows.length+" مصروف مسجل","red")+kpi("عدد المصروفات",periodRows.length,"الحركات في الفترة المحددة","")+'</div><div class="summary-list section-gap">'+(breakdown||'<p class="muted">لا توجد مصروفات مسجلة في الفترة المحددة.</p>')+'</div></section>'+
+      (rows.length?'<div class="data-list">'+rows.map(expenseCard).join("")+'</div>':empty(q?"لا توجد مصروفات مطابقة للبحث في الفترة المحددة.":"لا توجد مصروفات مسجلة في الفترة المحددة."));
   }
-
   function renderCollection(collection, title, subtitle, renderer) {
     const q = ($("globalSearch").value || "").trim().toLowerCase();
     let items = (state[collection] || []).slice().sort((a,b)=>String(b.date||b.dueDate||"").localeCompare(String(a.date||a.dueDate||"")));
@@ -4655,6 +4667,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     category.value=description.length>=3?(match?match[0]:"أخرى"):"";
   });
   $("mainContent").addEventListener("change",(event)=>{
+    if(event.target.id==="expenseFilterYear"){const value=String(event.target.value||"");const month=selectedExpenseLedgerMonth().slice(5,7);expenseLedgerMonth=value+"-"+month;expenseLedgerDay="";render();return;}
+    if(event.target.id==="expenseFilterMonth"){const value=String(event.target.value||"");const year=selectedExpenseLedgerMonth().slice(0,4);expenseLedgerMonth=year+"-"+value;expenseLedgerDay="";render();return;}
+    if(event.target.id==="expenseFilterDay"){const day=String(event.target.value||"");expenseLedgerDay=day?selectedExpenseLedgerMonth()+"-"+day:"";render();return;}
     if(event.target.matches("#expenseLedgerMonth")){const value=String(event.target.value||"");if(/^\d{4}-\d{2}$/.test(value)){expenseLedgerMonth=value;expenseFilters={from:"",to:"",category:"",employee:""};render();}return;}
     if(event.target.matches("#anActualExpenseForm select[name=category]"))event.target.dataset.manualSelection=event.target.value?"true":"false";
   });
