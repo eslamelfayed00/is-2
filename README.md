@@ -1,6 +1,6 @@
-# IS Motors — Accounting & Admin Portal
+# ISLAM RAAFAT AL-FAYED MOTORS — Accounting & Admin Portal
 
-Single-codebase Arabic, right-to-left web application for the IS Motors dealership.
+Single-codebase Arabic, right-to-left web application for the ISLAM RAAFAT AL-FAYED MOTORS dealership.
 
 ## Files
 - `index.html` — application shell and login screen
