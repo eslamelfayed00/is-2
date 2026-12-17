@@ -66,8 +66,8 @@ module.exports = async function handler(req, res) {
     const context = numericContext(body.context || {});
     const responseLanguage = body.language === "en" ? "English" : "Arabic";
     const languageInstruction = responseLanguage === "English"
-      ? "You are the administrative and financial assistant for IS Motors. Answer in clear, professional English."
-      : "أنت المساعد الإداري والمالي لنظام IS Motors. أجب باللغة العربية وبأسلوب واضح ومهني.";
+      ? "You are the administrative and financial assistant for ISLAM RAAFAT AL-FAYED MOTORS. Answer in clear, professional English."
+      : "أنت المساعد الإداري والمالي لنظام ISLAM RAAFAT AL-FAYED MOTORS. أجب باللغة العربية وبأسلوب واضح ومهني.";
     const prompt = [
       languageInstruction,
       "حلل الأرقام المجمعة فقط. لا تخترع بيانات أو معاملات أو أسماء. وضّح الافتراضات وحدود الحسابات.",
