@@ -1266,26 +1266,24 @@ body{background:#eef3ff;color:var(--text)}
 .workspace-main::before{font-size:clamp(23px,4.5vw,66px);letter-spacing:.04em}
 @media(max-width:720px){.brand-lockup strong{font-size:9px!important;max-width:205px}.showroom-hero .hero-brand{font-size:10px;max-width:42%}.workspace-main::before{font-size:clamp(18px,5vw,36px)}}
 
-
-/* Whole-page draggable scrollbar for the main workspace */
-.page-scroll-track{
-  position:fixed;z-index:9000;top:20vh;bottom:20vh;right:max(4px,env(safe-area-inset-right));
-  width:14px;border:1px solid rgba(38,91,164,.18);border-radius:99px;
-  background:rgba(45,91,160,.10);padding:2px;touch-action:none;user-select:none;
-  -webkit-user-select:none;display:block;opacity:.82;transition:opacity .18s ease;
+/* Scroll only inside the sidebar navigation; keep the workspace page independent. */
+.sidebar .main-nav{
+  max-height:calc(100vh - 245px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#6f9bd5 rgba(255,255,255,.10);
+  padding:2px 4px 2px 2px;
+  scrollbar-gutter:stable;
 }
-.page-scroll-track[hidden]{display:none!important}
-.page-scroll-track:hover,.page-scroll-track:focus-within{opacity:1;background:rgba(45,91,160,.17)}
-.page-scroll-thumb{
-  position:absolute;top:2px;right:2px;width:8px;height:48px;min-height:36px;
-  padding:0;border:0;border-radius:99px;
-  background:linear-gradient(180deg,#4388e8,#164fa8);
-  box-shadow:0 2px 8px rgba(24,75,145,.28);cursor:grab;touch-action:none;
+.sidebar .main-nav::-webkit-scrollbar{width:8px}
+.sidebar .main-nav::-webkit-scrollbar-track{background:rgba(255,255,255,.10);border-radius:99px}
+.sidebar .main-nav::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#8bbcff,#3978cf);border:2px solid #102958;border-radius:99px}
+.sidebar .main-nav::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#b4d5ff,#5594e8)}
+@media(max-width:920px){
+  .sidebar .main-nav{max-height:min(58vh,520px)}
 }
-.page-scroll-thumb:active{cursor:grabbing}
-.page-scroll-thumb:focus-visible{outline:3px solid #f0b84d;outline-offset:2px}
-@media(max-width:720px){
-  .page-scroll-track{right:max(3px,env(safe-area-inset-right));width:13px;top:18vh;bottom:18vh;opacity:.92}
-  .page-scroll-thumb{width:7px}
+@media(max-width:620px){
+  .sidebar .main-nav{max-height:55vh;padding-inline:2px}
 }
-@media print{.page-scroll-track{display:none!important}}
