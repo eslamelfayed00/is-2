@@ -4,7 +4,7 @@
 @media(max-width:720px){.app-shell{padding:0 13px 18px}.topbar{min-height:65px}.brand-lockup span{font-size:9px}.top-actions{gap:6px}.sync-badge,.role-badge{font-size:9px;padding:5px 7px}.welcome-strip{align-items:stretch;flex-direction:column;padding:20px 0 14px}.welcome-strip h1{font-size:22px}.welcome-actions{width:100%}.search-input{width:100%;flex:1;min-width:0}.main-nav{margin-bottom:13px;padding:6px}.nav-btn{font-size:10px;padding:8px 10px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:13px}.kpi .value{font-size:17px}.two-col{grid-template-columns:1fr}.page-heading{align-items:start;flex-direction:column}.data-card{padding:11px}.data-card-title{font-size:12px}.data-card-grid{gap:7px}.data-cell strong{font-size:11px}.form-grid,.form-grid.two{grid-template-columns:1fr}.form-grid .full{grid-column:auto}.auth-card,.employee-card{padding:25px 19px}.employee-card{margin-top:35px}.link-grid{grid-template-columns:1fr}.app-footer{flex-direction:column}.editor-dialog{padding:17px}.dialog-actions .btn{flex:1}}
 @media print{body{background:#fff;color:#111}.topbar,.main-nav,.welcome-actions,.page-actions,.card-actions,.app-footer,.btn{display:none!important}.app-shell{width:100%;padding:0}.panel,.kpi,.data-card{background:#fff;border:1px solid #ddd;color:#111}.muted,.data-cell span{color:#555}.data-table th{background:#eee;color:#111}.data-table td{color:#111}.kpi .value{color:#111!important}}
 
-/* IS Motors - clean light appearance */
+/* ISLAM RAAFAT AL-FAYED MOTORS - clean light appearance */
 :root{color-scheme:light;--bg:#f4f6fa;--panel:#fff;--panel2:#f8fafc;--line:#e2e7ef;--text:#202b3b;--muted:#718096;--gold:#96651f;--gold2:#875a19;--red:#c94755;--green:#16845a;--blue:#2878b8;--shadow:0 18px 55px rgba(24,39,64,.10)}
 html{background:var(--bg)}
 body{background:radial-gradient(ellipse at 80% -10%,rgba(214,173,99,.13),transparent 34%),var(--bg);color:var(--text)}
@@ -45,7 +45,7 @@ body{background:radial-gradient(ellipse at 80% -10%,rgba(214,173,99,.13),transpa
 
 
 /* ==========================================================
-   IS Motors · Refined Light UI
+   ISLAM RAAFAT AL-FAYED MOTORS · Refined Light UI
    Prepared as part of the Islam Al-Fayed project dossier
    ========================================================== */
 :root{
@@ -350,7 +350,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 
 /* ==========================================================
-   IS Motors · Navigation and workspace layout refresh
+   ISLAM RAAFAT AL-FAYED MOTORS · Navigation and workspace layout refresh
    ========================================================== */
 .app-shell{max-width:1600px;padding:0 28px 26px}
 .admin-layout{
@@ -730,7 +730,7 @@ button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.15);transform:n
 }
 
 
-/* IS Motors · finance operations suite */
+/* ISLAM RAAFAT AL-FAYED MOTORS · finance operations suite */
 .form-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .form-grid input[readonly]{background:#f3f6fa;color:#627189}
 .finance-breakdown .formula-detail pre,
@@ -963,7 +963,7 @@ html[dir="ltr"] .receipt-signatures{text-align:center}
 @media(max-width:520px){.expense-month-navigator{display:grid;grid-template-columns:1fr 1fr}.expense-month-current{grid-column:1/-1;grid-row:1;min-width:0}.expense-month-navigator button{width:100%}}
 
 
-/* IS Motors — colorful, calm visual identity */
+/* ISLAM RAAFAT AL-FAYED MOTORS — colorful, calm visual identity */
 :root{
   --brand:#4169c9;
   --brand-dark:#3155ad;
@@ -1049,7 +1049,7 @@ body{
 
 
 /* ==========================================================
-   IS Motors · Premium showroom workspace (visual-only layer)
+   ISLAM RAAFAT AL-FAYED MOTORS · Premium showroom workspace (visual-only layer)
    Keeps all existing data, actions, permissions and workflows.
    ========================================================== */
 :root{
