@@ -1289,3 +1289,34 @@ body{background:#eef3ff;color:var(--text)}
 @media(max-width:620px){
   .sidebar .main-nav{max-height:55vh;padding-inline:2px}
 }
+
+
+/* Branded print layout: keep showroom identity visible on every printed report. */
+@media print{
+  body:not(.print-receipt-mode) #appShell{position:relative}
+  body:not(.print-receipt-mode) #appShell::before{
+    content:"ISLAM RAAFAT AL-FAYED MOTORS";
+    position:fixed;z-index:0;top:48%;left:50%;
+    transform:translate(-50%,-50%) rotate(-28deg);
+    width:max-content;max-width:90vw;white-space:nowrap;
+    color:#b98c45;opacity:.085;font:900 34px Arial,sans-serif;
+    letter-spacing:2px;pointer-events:none;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact
+  }
+  body:not(.print-receipt-mode) #appShell .main-content{position:relative;z-index:1}
+  body:not(.print-receipt-mode) .page-heading{
+    display:block!important;border-bottom:1px solid #d9c39b;
+    padding-bottom:10px;margin-bottom:16px
+  }
+  body:not(.print-receipt-mode) .page-heading::before{
+    content:"IRF  |  ISLAM RAAFAT AL-FAYED MOTORS";
+    display:block;margin:0 0 12px;color:#805515;
+    font:900 13px Arial,sans-serif;letter-spacing:1.2px;
+    direction:ltr;text-align:left
+  }
+  body:not(.print-receipt-mode) .page-heading>div:first-child{display:block}
+  body:not(.print-receipt-mode) .page-heading h2{color:#202b3b}
+  body.print-receipt-mode .receipt-sheet::before{
+    opacity:.12;-webkit-print-color-adjust:exact;print-color-adjust:exact
+  }
+}
