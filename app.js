@@ -526,6 +526,9 @@
   let reportYear = "ALL";
   let reportMonth = "ALL";
   const currentLocal = new Date();
+  let cashbookYear = String(currentLocal.getFullYear());
+  let cashbookMonth = String(currentLocal.getMonth()+1).padStart(2,"0");
+  let cashbookDay = "";
   let closeYear = String(currentLocal.getMonth() === 0 ? currentLocal.getFullYear()-1 : currentLocal.getFullYear());
   let closeMonth = currentLocal.getMonth() === 0 ? 12 : currentLocal.getMonth();
   let closeAnnualYear = String(currentLocal.getFullYear()-1);
@@ -2161,9 +2164,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function renderCashbook() {
-    const month=today().slice(0,7);
     const rows=financialTransactions.slice().sort((a,b)=>String(b.transaction_date||"").localeCompare(String(a.transaction_date||"")));
-    const monthRows=rows.filter(t=>String(t.transaction_date||"").startsWith(month));
+    const periodRows=rows.filter(t=>{const date=String(t.transaction_date||"").slice(0,10);if(cashbookDay)return date===cashbookDay;if(cashbookYear!=="ALL"&&!date.startsWith(cashbookYear))return false;if(cashbookMonth!=="ALL"&&date.slice(5,7)!==cashbookMonth)return false;return true;});
+    const monthRows=periodRows;
     const sum=(list,direction)=>list.filter(t=>t.direction===direction).reduce((n,t)=>n+amount(t.amount),0);
     const inflow=sum(monthRows,"inflow"),outflow=sum(monthRows,"outflow");
     const daily=cashTotalsForDate(today());
@@ -2178,13 +2181,20 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const integrity=financialLedgerIntegrityReport();
     const integrityCount=integrity.missing+integrity.extra+integrity.duplicateKeys+integrity.reversalIssues;
     const integrityPanel='<section class="panel section-gap"><div class="section-title-row"><div><h3>فحص سلامة دفتر الحركة</h3><p class="panel-note">مطابقة السجلات المصدرية مع الحركات النشطة، وفحص التكرار والقيود العكسية. الفحص للقراءة فقط ولا يغيّر أي رصيد.</p></div>'+badge(integrityCount===0?"لا توجد فروق مكتشفة":"يحتاج مراجعة",integrityCount===0?"ok":"warn")+'</div><div class="dashboard-info-strip"><span>حركات ناقصة: <b class="'+(integrity.missing?"negative":"positive")+'">'+integrity.missing+'</b></span><span>حركات زائدة/غير مطابقة: <b class="'+(integrity.extra?"negative":"positive")+'">'+integrity.extra+'</b></span><span>مفاتيح مكررة: <b class="'+(integrity.duplicateKeys?"negative":"positive")+'">'+integrity.duplicateKeys+'</b></span><span>قيود عكسية غير سليمة: <b class="'+(integrity.reversalIssues?"negative":"positive")+'">'+integrity.reversalIssues+'</b></span></div>'+(integrity.details.length?'<ul class="panel-note">'+integrity.details.map(line=>'<li>'+esc(line)+'</li>').join("")+'</ul>':'<p class="panel-note">كل السجلات المصدرية التي فُحصت لها حركة نشطة مطابقة، ولم يُكتشف تكرار بمفتاح المصدر أو عكس غير سليم.</p>')+'</section>';
-    const cards=rows.slice(0,500).map(t=>{
+    const cards=periodRows.map(t=>{
       const car=state.cars.find(c=>String(c.id)===String(t.car_id||""));
       const sign=t.direction==="inflow"?"+":"−";
       return '<article class="data-card" data-preview-kind="cashbook" data-preview-id="'+esc(t.id)+'" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(canDeleteCashbookTransaction(t)?'<button class="btn btn-danger btn-small" data-action="delete-financial-transaction" data-id="'+esc(t.id)+'">حذف المعاملة</button>':"")+(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(t.source_type)?badge("التسوية من قسم التأجير","warn"):(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):"")))+'</div></article>';
     }).join("");
+    const yearValues=Array.from(new Set(rows.map(t=>String(t.transaction_date||"").slice(0,4)).filter(y=>y.length===4))).sort((a,b)=>b.localeCompare(a));
+    if(!yearValues.includes(String(currentLocal.getFullYear())))yearValues.unshift(String(currentLocal.getFullYear()));
+    const yearOptions='<option value="ALL"'+(cashbookYear==="ALL"?" selected":"")+">كل السنوات</option>"+yearValues.map(y=>'<option value="'+esc(y)+'"'+(cashbookYear===y?" selected":"")+">"+esc(y)+"</option>").join("");
+    const monthNames=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+    const monthOptions='<option value="ALL"'+(cashbookMonth==="ALL"?" selected":"")+">كل الشهور</option>"+monthNames.map((m,i)=>{const v=String(i+1).padStart(2,"0");return '<option value="'+v+'"'+(cashbookMonth===v?" selected":"")+">"+m+"</option>";}).join("");
+    const periodLabel=cashbookDay?cashbookDay:(cashbookYear==="ALL"?"كل السنوات":cashbookMonth==="ALL"?cashbookYear:monthLabel(cashbookYear+"-"+cashbookMonth));
     return heading("دفتر الحركة والخزينة","دفتر موحد للمقبوضات والمدفوعات مع الاحتفاظ بالأثر التاريخي.",'<button class="btn btn-primary btn-small" data-action="add-financial-transaction">+ تسجيل حركة</button>')+
-      '<div class="kpi-grid">'+kpi("الوارد خلال الشهر",money(inflow),"من أول الشهر","green")+kpi("المنصرف خلال الشهر",money(outflow),"من أول الشهر","red")+kpi("صافي الحركة",money(inflow-outflow),"الوارد ناقص المنصرف",inflow>=outflow?"blue":"red")+kpi("عدد الحركات",monthRows.length,"حركة خلال الشهر","gold")+'</div>'+
+      '<section class="panel section-gap"><div class="section-title-row"><div><h3>تصفية الحركات حسب الفترة</h3><p class="panel-note">افتراضيًا يعرض الشهر الحالي كاملًا. يمكنك اختيار يوم محدد أو شهر أو سنة أو كل السجلات.</p></div></div><div class="form-grid three"><label>السنة<select id="cashbookYear" class="search-input">'+yearOptions+'</select></label><label>الشهر<select id="cashbookMonth" class="search-input">'+monthOptions+'</select></label><label>يوم محدد<input id="cashbookDay" type="date" value="'+esc(cashbookDay)+'" class="search-input"></label></div><div class="page-actions section-gap"><button class="btn btn-outline btn-small" data-action="clear-cashbook-day">إلغاء تحديد اليوم</button></div></section>'+
+      '<div class="kpi-grid">'+kpi("الوارد خلال الفترة",money(inflow),periodLabel,"green")+kpi("المنصرف خلال الفترة",money(outflow),periodLabel,"red")+kpi("صافي الحركة",money(inflow-outflow),"الوارد ناقص المنصرف",inflow>=outflow?"blue":"red")+kpi("عدد الحركات",monthRows.length,"حركة في الفترة المحددة","gold")+'</div>'+
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>المطابقة اليومية للخزينة</h3><p class="panel-note">الرصيد المتوقع = الافتتاحي + وارد النقدية − منصرف النقدية.</p></div>'+badge(reconciliation?"تمت المطابقة":"بانتظار المطابقة",reconciliation?"ok":"warn")+'</div>'+
       '<div class="dashboard-info-strip"><span>وارد نقدي: <b class="positive">'+money(daily.cashIn)+'</b></span><span>منصرف نقدي: <b class="negative">'+money(daily.cashOut)+'</b></span><span>وارد بنكي: <b>'+money(daily.bankIn)+'</b></span><span>منصرف بنكي: <b>'+money(daily.bankOut)+'</b></span></div>'+
       '<div class="form-grid three section-gap"><label>النقدية الافتتاحية<input id="reconOpeningCash" type="number" min="0" step="0.01" value="'+opening+'" dir="ltr"></label><label>النقدية الفعلية بعد الجرد<input id="reconCountedCash" type="number" min="0" step="0.01" value="'+(reconciliation?amount(reconciliation.counted_cash):"")+'" placeholder="المبلغ الموجود فعلياً" dir="ltr"></label><label>الرصيد المتوقع<input readonly value="'+expected.toFixed(2)+' ج.م"></label><label class="full">ملاحظات<input id="reconNotes" value="'+esc(reconciliation?reconciliation.notes||"":"")+'" placeholder="تفاصيل فرق الخزينة أو الجرد"></label></div>'+
@@ -2192,7 +2202,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="page-actions section-gap"><button class="btn btn-primary btn-small" data-action="save-reconciliation">حفظ مطابقة اليوم</button></div></section>'+
       reimbursablePanel+
       integrityPanel+
-      '<section class="panel section-gap"><div class="section-title-row"><div><h3>الحركات الأخيرة</h3><p class="panel-note">أحدث 100 حركة محفوظة في الدفتر المالي.</p></div>'+badge(financialTransactions.length+" حركة","gold")+'</div>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد حركات مالية بعد."))+'</section>';
+      '<section class="panel section-gap"><div class="section-title-row"><div><h3>حركات الفترة المحددة</h3><p class="panel-note">جميع الحركات المسجلة في الفترة المختارة، مرتبة من الأحدث إلى الأقدم.</p></div>'+badge(financialTransactions.length+" حركة","gold")+'</div>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد حركات مالية بعد."))+'</section>';
   }
   async function saveCashReconciliation() {
     if(saving)return;
@@ -2691,7 +2701,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const financeEarned=financeRows.reduce((sum,x)=>sum+amount(x.commissionAmount),0);
     const financeCollected=financeRows.reduce((sum,x)=>sum+fcPaid(x),0);
     const financeOutstanding=financeRows.reduce((sum,x)=>sum+fcLeft(x),0);
-    const profitCenter='<section class="panel profit-center-panel section-gap"><div class="section-title-row"><div><h3>مركز الأرباح</h3><p class="panel-note">الأرباح المحاسبية منفصلة عن النقد المحصل والخزينة؛ الأرباح غير المحصلة لا تدخل في السيولة المتاحة للشراء.</p></div><button class="btn btn-primary btn-small" data-action="go-view" data-view="inventory">تفاصيل ربح كل سيارة</button></div><div class="kpi-grid">' +
+    const profitCenter='<section class="panel profit-center-panel section-gap"><div class="section-title-row"><div><h3>مركز الأرباح</h3><p class="panel-note">الأرباح المحاسبية منفصلة عن النقد المحصل والخزينة؛ الأرباح غير المحصلة لا تدخل في السيولة المتاحة للشراء.</p></div><div class="page-actions"><button class="btn btn-outline btn-small" data-action="go-view" data-view="inventory">تفاصيل ربح كل سيارة</button><button class="btn btn-primary btn-small" data-action="profit-total-details">تفاصيل إجمالي الأرباح</button></div></div><div class="kpi-grid">' +
       kpi("صافي أرباح المعرض",money(m.netProfit),"بعد مصروفات التشغيل والأرباح والخسائر المسجلة","green") +
       kpi("ربح المعرض من السيارات المباعة",money(realizedCarProfit),"بعد حصة الشركاء وقبل مصروفات التشغيل","blue") +
        kpi("حصة الشركاء من أرباح السيارات",money(m.partnerProfitShare),"مخصومة قبل صافي ربح المعرض","") +
@@ -2702,8 +2712,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '</div><div class="summary-list section-gap"><div class="summary-line"><span>عمولات التمويل المستحقة (عرض مستقل)</span><strong>' + money(financeEarned) + '</strong></div><div class="summary-line"><span>عمولات التمويل المحصلة فعليًا</span><strong class="positive">' + money(financeCollected) + '</strong></div><div class="summary-line"><span>عمولات التمويل المتبقية</span><strong>' + money(financeOutstanding) + '</strong></div></div></section>';
     const groups=new Map();(state.expenses||[]).forEach(x=>{const key=String(x.category||x.description||"أخرى");groups.set(key,(groups.get(key)||0)+amount(x.amount));});const total=Array.from(groups.values()).reduce((s,v)=>s+v,0),palette=["#1678ed","#f59e0b","#19b86b","#8b45dc","#e34b67"];let cursor=0;const slices=Array.from(groups.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5).map((x,i)=>{const pct=total?x[1]/total*100:0,o={name:x[0],pct,color:palette[i],from:cursor};cursor+=pct;return o;});const stops=slices.length?slices.map(x=>x.color+" "+x.from+"% "+(x.from+x.pct)+"%").join(", "):"#e8edf5 0% 100%";
     const pie='<section class="panel expense-visual-panel"><div class="visual-panel-title"><div><h3>توزيع المصروفات</h3><p>حسب التصنيفات المسجلة</p></div><span class="visual-panel-icon">◔</span></div><div class="expense-visual-content"><div class="expense-donut" style="background:conic-gradient('+stops+')"><div><strong>'+money(total)+'</strong><small>إجمالي المصروفات</small></div></div><div class="expense-legend">'+(slices.length?slices.map(x=>'<div><i style="background:'+x.color+'"></i><span>'+esc(x.name)+'</span><b>'+Math.round(x.pct)+'%</b></div>').join(""):empty("لا توجد مصروفات مسجلة."))+'</div></div></section>';
-    const latest=(Array.isArray(financialTransactions)?financialTransactions:[]).slice().sort((a,b)=>String(b.transaction_date||b.date||"").localeCompare(String(a.transaction_date||a.date||""))).slice(0,5);
-    const txPanel='<section class="panel recent-visual-panel"><div class="visual-panel-title"><div><h3>آخر الحركات المالية</h3><p>أحدث القيود في دفتر الحركة والخزينة</p></div><button class="btn btn-outline btn-small" data-action="go-view" data-view="cashbook">عرض الكل</button></div>'+(latest.length?'<div class="visual-tx-table"><div class="visual-tx-head"><span>التاريخ</span><span>النوع</span><span>الوصف</span><span>المبلغ</span></div>'+latest.map(x=>{const inc=x.direction==="inflow";return '<div class="visual-tx-row"><span>'+esc(x.transaction_date||x.date||"—")+'</span><span><em class="'+(inc?"tx-in":"tx-out")+'">'+(inc?"تحصيل":"مصروف")+'</em></span><span>'+esc(x.description||x.notes||x.category||"حركة مالية")+'</span><b class="'+(inc?"positive":"negative")+'">'+(inc?"+":"−")+money(x.amount)+'</b></div>';}).join("")+'</div>':empty("لا توجد حركات مالية مسجلة."))+'</section>';
+    const latest=(Array.isArray(financialTransactions)?financialTransactions:[]).filter(x=>String(x.transaction_date||"").startsWith(today().slice(0,7))).slice().sort((a,b)=>String(b.transaction_date||b.date||"").localeCompare(String(a.transaction_date||a.date||"")));
+    const txPanel='<section class="panel recent-visual-panel"><div class="visual-panel-title"><div><h3>حركة الشهر الحالي</h3><p>جميع قيود الشهر الحالي مع عرض إجمالي الحركات</p></div><button class="btn btn-outline btn-small" data-action="go-view" data-view="cashbook">عرض الكل</button></div>'+(latest.length?'<div class="visual-tx-table"><div class="visual-tx-head"><span>التاريخ</span><span>النوع</span><span>الوصف</span><span>المبلغ</span></div>'+latest.map(x=>{const inc=x.direction==="inflow";return '<div class="visual-tx-row"><span>'+esc(x.transaction_date||x.date||"—")+'</span><span><em class="'+(inc?"tx-in":"tx-out")+'">'+(inc?"تحصيل":"مصروف")+'</em></span><span>'+esc(x.description||x.notes||x.category||"حركة مالية")+'</span><b class="'+(inc?"positive":"negative")+'">'+(inc?"+":"−")+money(x.amount)+'</b></div>';}).join("")+'</div>':empty("لا توجد حركات مالية مسجلة."))+'</section>';
     const quick='<section class="panel quick-actions-panel"><div class="visual-panel-title"><div><h3>أدوات سريعة</h3><p>انتقال مباشر لأهم المهام</p></div><span class="visual-panel-icon">ϟ</span></div><div class="quick-action-grid"><button data-action="go-view" data-view="cars"><span>🚘</span><b>إدارة السيارات</b></button><button data-action="go-view" data-view="cashbook"><span>⇄</span><b>حركة مالية</b></button><button data-action="go-view" data-view="expenses"><span>▤</span><b>المصروفات</b></button><button data-action="go-view" data-view="reports"><span>▥</span><b>تقارير مفصلة</b></button><button data-action="go-view" data-view="inventory"><span>▣</span><b>مخزون السيارات</b></button><button data-action="go-view" data-view="settings"><span>⚙</span><b>الإعدادات</b></button></div></section>';
     const cashPanel='<section class="panel cash-visual-panel"><div class="visual-panel-title"><div><h3>حركة الخزينة والسيولة</h3><p>الأرصدة الحالية من السجلات الفعلية</p></div><span class="visual-panel-icon">▣</span></div><div class="cash-visual-list"><div><span>رصيد الخزينة الحالي</span><b class="positive">'+money(funds.cash)+'</b></div><div><span>إجمالي المتبقي من العملاء</span><b>'+money(m.carRemainingTotal)+'</b></div><div><span>المتبقي من شراء السيارات</span><b>'+money(purchasePayables.total)+'</b></div><div class="cash-visual-total"><span>السيولة المتاحة للشراء</span><b>'+money(funds.availableForPurchase)+'</b></div></div></section>';
     const kpis='<div class="kpi-grid visual-kpi-grid">'+kpi("إجمالي المبيعات",money(m.sales),m.sold+" سيارة مباعة","blue")+kpi("إجمالي التحصيلات",money(m.salesCollected),"المبالغ المحصلة فعليًا","green")+kpi("إجمالي المصروفات",money(m.expenses),"مصروفات التشغيل المسجلة","red")+kpi("السيولة المتاحة",money(funds.availableForPurchase),"المتاح لشراء سيارات","blue")+kpi("السيارات المتاحة",String(m.inventory),"سيارة في المخزون","gold")+'</div>';
@@ -4870,6 +4880,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     }
   });
   $("mainContent").addEventListener("change",(event)=>{
+    if(event.target.id==="cashbookYear") { cashbookYear=event.target.value;cashbookDay="";render(); }
+    if(event.target.id==="cashbookMonth") { cashbookMonth=event.target.value;cashbookDay="";render(); }
+    if(event.target.id==="cashbookDay") { cashbookDay=event.target.value||"";render(); }
     if(event.target.id==="reportYear") { reportYear=event.target.value; if(reportYear==="ALL") reportMonth="ALL"; render(); }
     if(event.target.id==="reportMonth" && reportYear!=="ALL") { reportMonth=event.target.value; render(); }
     if(event.target.id==="closeMonthSelect") { closeMonth=Number(event.target.value); render(); }
@@ -4968,6 +4981,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="reverse-financial-transaction"){
       const tx=financialTransactions.find(item=>String(item.id)===String(btn.dataset.id));
       if(!tx){toast("الحركة غير موجودة.","error");return;}
+      if(isPeriodLocked(tx.transaction_date)){toast("لا يمكن عكس حركة داخل فترة مقفلة. أعد فتح الفترة بسبب موثّق أولاً.","error");return;}
       if(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(tx.source_type)){toast("حركة التأجير مرتبطة ببيانات العقد أو المصروف. لا تعكسها من دفتر الحركة مباشرة حتى لا يختلف رصيد العقد عن الخزنة؛ يلزم تسويتها من قسم التأجير.","error");return;}
       if(financialTransactions.some(item=>String(item.reversal_of||"")===String(tx.id))){toast("هذه الحركة سبق عكسها.","error");return;}
       const reason=prompt("اكتب سبب عكس الحركة المالية:");
@@ -5023,6 +5037,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if(action==="customer-statement"){selectedCustomer=btn.dataset.customer||"";currentView="customers";render();}
     else if(action==="customer-back"){selectedCustomer="";render();}
     else if(action==="save-reconciliation")await saveCashReconciliation();
+    else if(action==="profit-total-details"){
+      if(role!=="admin")return;
+      reportYear="ALL";reportMonth="ALL";currentView="reports";$("globalSearch").value="";render();return;
+    }
+    else if(action==="clear-cashbook-day"){cashbookDay="";render();return;}
     else if(action==="go-view"){
       if(role!=="admin" && !(role==="employee_manager" && (["staff","requests","hr"].includes(btn.dataset.view) || (isDesignatedEmployeeAccount() && ["attendance","employeeCustomers"].includes(btn.dataset.view)))))return;
       currentView=btn.dataset.view||"overview";
