@@ -2302,12 +2302,28 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(index>=0) unmatched.splice(index,1);
       else missing.push(item);
     });
+    const trafficPayments=(state.trafficInvoices||[]).flatMap(invoice=>
+      (invoice.collections||[]).map(payment=>({invoice,payment,kind:"collect"}))
+        .concat((invoice.costPayments||[]).map(payment=>({invoice,payment,kind:"cost"})))
+    );
+    const trafficActive=financialTransactions.filter(tx=>
+      ["traffic_invoice_collection","traffic_invoice_cost"].includes(String(tx.source_type||"")) &&
+      tx.category!=="reversal" && !reversedIds.has(String(tx.id))
+    );
+    trafficPayments.forEach(item=>{
+      const tx=trafficActive.find(row=>String(row.id)===String(item.payment.transactionId||""));
+      if(!tx)missing.push({description:"حركة فاتورة مرورية غير موجودة: "+item.invoice.customer,amount:item.payment.amount});
+    });
+    const trafficPaymentIds=new Set(trafficPayments.map(item=>String(item.payment.transactionId||"")));
+    trafficActive.filter(tx=>!trafficPaymentIds.has(String(tx.id))).forEach(tx=>unmatched.push(tx));
     const activeKeys=new Map();
     active.forEach(tx=>{
       if(!tx.source_key)return;
       activeKeys.set(String(tx.source_key),(activeKeys.get(String(tx.source_key))||0)+1);
     });
-    const duplicateKeys=[...activeKeys.values()].filter(count=>count>1).length;
+    const trafficKeys=new Map();
+    trafficActive.forEach(tx=>{if(tx.source_key)trafficKeys.set(String(tx.source_key),(trafficKeys.get(String(tx.source_key))||0)+1);});
+    const duplicateKeys=[...activeKeys.values(),...trafficKeys.values()].filter(count=>count>1).length;
     const byId=new Map(financialTransactions.map(tx=>[String(tx.id),tx]));
     const reversalIssues=financialTransactions.filter(tx=>{
       if(!tx.reversal_of)return false;
@@ -2341,7 +2357,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const cards=periodRows.map(t=>{
       const car=state.cars.find(c=>String(c.id)===String(t.car_id||""));
       const sign=t.direction==="inflow"?"+":"−";
-      return '<article class="data-card" data-preview-kind="cashbook" data-preview-id="'+esc(t.id)+'" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(canDeleteCashbookTransaction(t)?'<button class="btn btn-danger btn-small" data-action="delete-financial-transaction" data-id="'+esc(t.id)+'">حذف المعاملة</button>':"")+(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(t.source_type)?badge("التسوية من قسم التأجير","warn"):(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):"")))+'</div></article>';
+      return '<article class="data-card" data-preview-kind="cashbook" data-preview-id="'+esc(t.id)+'" tabindex="0"><div class="data-card-head"><div><div class="data-card-title">'+esc(transactionCategoryLabel(t.category,t.source_type,t.direction))+'</div><div class="data-card-sub">'+dateText(t.transaction_date)+' · '+esc(t.person_name||"بدون اسم")+'</div></div>'+badge(t.direction==="inflow"?"وارد":"منصرف",t.direction==="inflow"?"ok":"warn")+'</div><div class="data-card-grid"><div class="data-cell"><span>القيمة</span><strong class="'+(t.direction==="inflow"?"positive":"negative")+'">'+sign+money(t.amount)+'</strong></div><div class="data-cell"><span>طريقة الدفع</span><strong>'+esc(paymentMethodLabel(t.payment_method))+'</strong></div><div class="data-cell"><span>السيارة</span><strong>'+esc(car?car.model:(t.car_id||"—"))+'</strong></div><div class="data-cell"><span>المرجع</span><strong>'+esc(t.reference||"—")+'</strong></div></div>'+(t.is_legacy?'<p class="panel-note">رصيد مرحّل من السجلات السابقة؛ تاريخ الدفعة الأصلي غير متاح.</p>':"")+'<div class="card-actions"><button class="btn btn-outline btn-small" data-action="print-financial-receipt" data-id="' + esc(t.id) + '">طباعة إيصال</button>'+(canDeleteCashbookTransaction(t)?'<button class="btn btn-danger btn-small" data-action="delete-financial-transaction" data-id="'+esc(t.id)+'">حذف المعاملة</button>':"")+(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(t.source_type)?badge("التسوية من قسم التأجير","warn"):(["traffic_invoice_collection","traffic_invoice_cost"].includes(t.source_type)?badge("التسوية من قسم الفواتير المرورية","warn"):(!t.reversal_of&&!financialTransactions.some(row=>String(row.reversal_of||"")===String(t.id))?'<button class="btn btn-danger btn-small" data-action="reverse-financial-transaction" data-id="'+esc(t.id)+'">عكس الحركة بسبب موثّق</button>':(t.reversal_of?badge("قيد عكسي","warn"):""))))+'</div></article>';
     }).join("");
     const yearValues=Array.from(new Set(rows.map(t=>String(t.transaction_date||"").slice(0,4)).filter(y=>y.length===4))).sort((a,b)=>b.localeCompare(a));
     if(!yearValues.includes(String(currentLocal.getFullYear())))yearValues.unshift(String(currentLocal.getFullYear()));
@@ -2825,6 +2841,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="finance-line"><div><strong>تكلفة السيارات المباعة</strong><small>شراء السيارة مضافًا إليه التجهيز</small></div><b>' + money(m.soldCost) + '</b>' + formulaDetail("تكلفة السيارات المباعة","سعر الشراء + مصاريف التجهيز للسيارات المباعة","تُحسب التكلفة على السيارات التي دخلت في المبيعات، بينما السيارات غير المباعة تظهر كقيمة مخزون منفصلة.") + '</div>' +
       '<div class="finance-line"><div><strong>مجمل ربح أو خسارة السيارات</strong><small>قبل خصم مصروفات التشغيل</small></div><b class="' + (m.grossProfit>=0?"positive":"negative") + '">' + money(m.grossProfit) + '</b>' + formulaDetail("مجمل الربح","إيرادات البيع − تكلفة السيارات المباعة","الرقم لا يخصم الإيجار والرواتب وبقية مصروفات التشغيل بعد.") + '</div>' +
       '<div class="finance-line"><div><strong>مصروفات التشغيل</strong><small>كل المصروفات المسجلة</small></div><b class="negative">' + money(m.expenses) + '</b>' + formulaDetail("مصروفات التشغيل","مجموع مبالغ المصروفات المسجلة","يشمل البنود المسجلة في صفحة المصروفات فقط.") + '</div>' +
+      '<div class="finance-line"><div><strong>صافي ربح الفواتير المرورية</strong><small>المبلغ المستحق من العملاء ناقص التكلفة الفعلية، بغض النظر عن التحصيل أو السداد</small></div><b class="' + (m.trafficNetProfit>=0?"positive":"negative") + '">' + money(m.trafficNetProfit) + '</b></div>' +
       '<div class="finance-line"><div><strong>أرباح من أشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="positive">' + money(m.profitFromPeople) + '</b></div>' +
       '<div class="finance-line"><div><strong>خسائر لأشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="negative">' + money(m.lossToPeople) + '</b></div>' +
       '<div class="finance-line"><div><strong>صافي عمولات الوساطة</strong><small>العمولات الواردة ناقص العمولات المنصرفة</small></div><b class="' + (m.commissionNet>=0?"positive":"negative") + '">' + money(m.commissionNet) + '</b></div>' +
@@ -2836,6 +2853,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="summary-line"><span>إجمالي التحصيل الفعلي من العملاء</span><strong class="positive">' + money(m.salesCollected) + '</strong></div>' +
       '<div class="summary-line"><span>مبالغ متبقية على العملاء في السيارات</span><strong class="negative">' + money(m.carRemainingTotal) + '</strong></div>' +
       '<div class="summary-line"><span>ذمم مستحقة للمعرض</span><strong class="negative">' + money(m.receivableDebts) + '</strong></div>' +
+      '<div class="summary-line"><span>متبقي الفواتير المرورية على العملاء</span><strong class="negative">' + money(m.trafficReceivables) + '</strong></div>' +
+      '<div class="summary-line"><span>تكاليف فواتير مرورية غير مسددة</span><strong class="negative">' + money(m.trafficCostPayables) + '</strong></div>' +
       '<div class="summary-line"><span>ذمم مستحقة على المعرض</span><strong>' + money(m.payableDebts) + '</strong></div>' +
       '<div class="summary-line"><span><strong>التزامات شراء السيارات غير المسددة</strong><small class="sub-line">مستحقات شراء سيارات مرتبطة بسجلات السيارات فقط</small></span><strong class="negative">' + money(purchasePayables.total) + '</strong></div>' +
       (purchasePayables.rows.length ? purchasePayables.rows.map(row=>'<div class="summary-line"><span>' + esc(row.carName) + '<small class="sub-line">' + esc(row.partyName) + ' · ' + esc(row.description) + '</small></span><strong class="negative">' + money(row.remaining) + '</strong></div>').join("") : '<div class="summary-line"><span class="muted">لا توجد التزامات شراء سيارات غير مسددة.</span><strong>' + money(0) + '</strong></div>') +
@@ -3818,7 +3837,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const prevCapital=state.capital.filter(c=>String(c.date||"").startsWith(prevKey));
       const prevCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>String(tx.transaction_date||"").startsWith(prevKey)));
        const prevVehicleProfit=showroomVehicleProfit(prevSold);
-       const prevNet=prevVehicleProfit-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const prevNet=prevVehicleProfit-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)+(state.trafficInvoices||[]).filter(x=>String(x.date||"").startsWith(prevKey)).reduce((sum,x)=>sum+amount(x.customerAmount)-amount(x.actualCost),0);
        comparisonData={revenue:prevRevenue,expenses:prevExpenses,net:prevNet,commissionNet:prevCommissionNet};
       comparisonLabel="مقارنة بالشهر السابق ("+prevKey+")";
     }else if(reportYear!=="ALL"&&reportMonth==="ALL"){
@@ -3830,7 +3849,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const prevCapital=state.capital.filter(c=>String(c.date||"").startsWith(prevYear));
       const prevCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>String(tx.transaction_date||"").startsWith(prevYear)));
        const prevVehicleProfit=showroomVehicleProfit(prevSold);
-       const prevNet=prevVehicleProfit-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const prevNet=prevVehicleProfit-prevExpenses+prevCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-prevCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)+(state.trafficInvoices||[]).filter(x=>String(x.date||"").startsWith(prevYear)).reduce((sum,x)=>sum+amount(x.customerAmount)-amount(x.actualCost),0);
        comparisonData={revenue:prevRevenue,expenses:prevExpenses,net:prevNet,commissionNet:prevCommissionNet};
       comparisonLabel="مقارنة بالسنة السابقة ("+prevYear+")";
     }
@@ -4687,13 +4706,17 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const categories=new Map();periodExpenses.filter(e=>!isVehiclePrepExpense(e)).forEach(e=>{const key=String(e.category||"غير مصنف");categories.set(key,(categories.get(key)||0)+amount(e.amount));});
       const sales=periodCars.reduce((sum,c)=>sum+amount(c.salePrice),0),cost=periodCars.reduce((sum,c)=>sum+amount(c.purchasePrice)+amount(c.prepCost),0);
        const periodShowroomVehicleProfit=showroomVehicleProfit(periodCars);
+        const periodTrafficInvoices=(state.trafficInvoices||[]).filter(x=>inPeriod(x.date));
+        const periodTrafficRevenue=periodTrafficInvoices.reduce((sum,x)=>sum+amount(x.customerAmount),0);
+        const periodTrafficCost=periodTrafficInvoices.reduce((sum,x)=>sum+amount(x.actualCost),0);
+        const periodTrafficProfit=periodTrafficRevenue-periodTrafficCost;
       const expTotal=operatingExpenseTotal(periodExpenses);
        const partnerProfitShare=(sales-cost)-periodShowroomVehicleProfit;
       const periodCapital=state.capital.filter(c=>inPeriod(c.date));
-       const showroomNet=periodShowroomVehicleProfit-expTotal+periodCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-periodCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0);
+       const showroomNet=periodShowroomVehicleProfit-expTotal+periodCapital.filter(c=>c.profitLossType==="ربح من شخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)-periodCapital.filter(c=>c.profitLossType==="خسارة لشخص").reduce((sum,c)=>sum+amount(c.profitLossAmount),0)+periodTrafficProfit;
        const reportCommissionNet=commissionNetForTransactions((financialTransactions||[]).filter(tx=>inPeriod(tx.transaction_date)));
        const net=showroomNet+reportCommissionNet;
-       rows=[{البند:"إيرادات البيع",المبلغ:sales},{البند:"تكلفة السيارات المباعة",المبلغ:cost},{البند:"مجمل الربح قبل حصة الشركاء",المبلغ:sales-cost},{البند:"حصة الشركاء من أرباح السيارات",المبلغ:partnerProfitShare},{البند:"ربح المعرض من السيارات بعد حصة الشركاء",المبلغ:periodShowroomVehicleProfit},{البند:"مصروفات التشغيل",المبلغ:expTotal},{البند:"صافي أرباح المعرض",المبلغ:showroomNet},{البند:"صافي عمولات الوساطة",المبلغ:reportCommissionNet},{البند:"إجمالي النتيجة مع الوساطة",المبلغ:net},...Array.from(categories.entries()).map(item=>({البند:"مصروف: "+item[0],المبلغ:item[1]}))];
+       rows=[{البند:"إيرادات البيع",المبلغ:sales},{البند:"تكلفة السيارات المباعة",المبلغ:cost},{البند:"مجمل الربح قبل حصة الشركاء",المبلغ:sales-cost},{البند:"حصة الشركاء من أرباح السيارات",المبلغ:partnerProfitShare},{البند:"ربح المعرض من السيارات بعد حصة الشركاء",المبلغ:periodShowroomVehicleProfit},{البند:"إيرادات الفواتير المرورية",المبلغ:periodTrafficRevenue},{البند:"تكلفة الفواتير المرورية",المبلغ:periodTrafficCost},{البند:"صافي ربح الفواتير المرورية",المبلغ:periodTrafficProfit},{البند:"مصروفات التشغيل",المبلغ:expTotal},{البند:"صافي أرباح المعرض",المبلغ:showroomNet},{البند:"صافي عمولات الوساطة",المبلغ:reportCommissionNet},{البند:"إجمالي النتيجة مع الوساطة",المبلغ:net},...Array.from(categories.entries()).map(item=>({البند:"مصروف: "+item[0],المبلغ:item[1]}))];
       filename="تقرير-"+(year==="ALL"?"كل-السنوات":year)+(month==="ALL"?"":"-"+String(month).padStart(2,"0"))+".csv";
     } else { toast("افتح صفحة بيانات أولاً لتصديرها.","error"); return; }
     if (!rows.length) { toast("لا توجد بيانات للتصدير.","error"); return; }
