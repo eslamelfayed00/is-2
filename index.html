@@ -14,6 +14,30 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
   <script defer src="https://unpkg.com/@supabase/supabase-js@2.119.2"></script>
   <script defer src="./app.js?v=20261218-2"></script>
+  <script>
+    (function () {
+      var started = Date.now();
+      function revealBootFailure(message) {
+        var boot = document.getElementById("bootScreen");
+        var login = document.getElementById("loginScreen");
+        var error = document.getElementById("loginError");
+        if (!boot || !login || boot.hidden) return;
+        boot.hidden = true;
+        login.hidden = false;
+        if (error) error.textContent = message || "تعذر تشغيل ملفات النظام. أعد تحميل الصفحة، وإذا استمرت المشكلة تواصل مع الدعم.";
+      }
+      window.addEventListener("error", function (event) {
+        if (event && event.message) revealBootFailure("خطأ أثناء تحميل النظام: " + event.message);
+      });
+      window.addEventListener("unhandledrejection", function (event) {
+        var reason = event && event.reason;
+        revealBootFailure("تعذر إكمال الاتصال: " + (reason && reason.message ? reason.message : "خطأ غير معروف"));
+      });
+      window.setTimeout(function () {
+        if (Date.now() - started >= 10000) revealBootFailure("استغرق تشغيل النظام وقتًا أطول من المعتاد. تحقق من الاتصال ثم أعد تحميل الصفحة.");
+      }, 10000);
+    })();
+  </script>
 </head>
 <body>
   <div id="bootScreen" class="boot-screen">
