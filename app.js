@@ -7,6 +7,15 @@
     url: "https://xnogogvdxforrpdijuuu.supabase.co",
     publishableKey: "sb_publishable_Hgm9b9fTqPS9RWm7QGdeJA_dx4FBZ0m"
   };
+  if (!window.supabase || typeof window.supabase.createClient !== "function") {
+    const bootScreen = document.getElementById("bootScreen");
+    const loginScreen = document.getElementById("loginScreen");
+    const loginError = document.getElementById("loginError");
+    if (bootScreen) bootScreen.hidden = true;
+    if (loginScreen) loginScreen.hidden = false;
+    if (loginError) loginError.textContent = "تعذر تحميل مكتبة الاتصال. حدّث الصفحة أو جرّب بعد قليل؛ لم يتم تغيير أي بيانات.";
+    return;
+  }
   const nativeAuthStorage = window.ISMotorsAuthStorage;
   const authStorage = nativeAuthStorage ? {
     getItem: async (key) => {
