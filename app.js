@@ -2232,6 +2232,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function transactionCategoryLabel(category,sourceType,direction) {
     if(sourceType==="rental_owner_payout")return "صرف مستحق مالك سيارة تأجير";
+    if(sourceType==="traffic_invoice_collection")return "تحصيل فاتورة مرورية";
+    if(sourceType==="traffic_invoice_cost")return "سداد تكلفة فاتورة مرورية";
     if(sourceType==="reimbursable")return direction==="inflow"?"مبالغ مستحقة الاسترداد":"مصروفات قابلة للاسترداد";
     const labels={car_collection:"تحصيل سيارة",car_purchase:"سداد شراء سيارة",car_prep:"سداد تجهيز سيارة",commission_income:"وارد عمولة وساطة بيع سيارة",commission_expense:"منصرف عمولة وساطة بيع سيارة",finance_commission_collection:"تحصيل عمولة تمويل",expense:"مصروف تشغيل",capital_deposit:"إيداع رأس مال",capital_withdrawal:"سحب رأس مال",rental_owner_payout:"صرف مستحق مالك سيارة تأجير",manual:"حركة أخرى",reversal:"قيد عكسي"};
     return labels[category]||category||"حركة مالية";
@@ -2276,8 +2278,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     if (!isCashbookOwner || !tx || tx.is_legacy) return false;
     // Reversal entries are deletable from the cashbook. Source-linked original
     // entries remain managed by their originating module to prevent recreation.
-    if (tx.reversal_of) return true;
-    const protectedSources = ["expense","capital","car_cash","car_sale_payment","car_purchase_payment","rental_income","rental_expense","rental_deposit","rental_deposit_refund","finance_commission"];
+    if (tx.reversal_of) return !["traffic_invoice_collection","traffic_invoice_cost"].includes(String(tx.source_type||""));
+    const protectedSources = ["expense","capital","car_cash","car_sale_payment","car_purchase_payment","rental_income","rental_expense","rental_deposit","rental_deposit_refund","finance_commission","traffic_invoice_collection","traffic_invoice_cost"];
     if (protectedSources.includes(String(tx.source_type || ""))) return false;
     return true;
   }
@@ -3021,7 +3023,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const t=trafficInvoiceTotals(invoice),id=String(invoice.id);
       const collectForm=trafficInvoiceOpenId===id+":collect" ? '<form class="panel section-gap form-grid two" data-traffic-invoice-action="collect" data-invoice-id="'+esc(id)+'"><h4 class="full">تسجيل تحصيل من '+esc(invoice.customer)+'</h4><label>مبلغ التحصيل<input name="amount" type="number" min="0.01" max="'+t.receivable.toFixed(2)+'" step="0.01" required></label><label>تاريخ التحصيل<input name="date" type="date" value="'+today()+'" required></label><label>طريقة التحصيل<select name="method"><option value="cash">نقداً</option><option value="bank_transfer">تحويل بنكي</option><option value="check">شيك</option><option value="card">بطاقة</option><option value="other">أخرى</option></select></label><label>رقم الإيصال<input name="reference" maxlength="120"></label><label class="full">ملاحظات<input name="notes" maxlength="300"></label><div class="full card-actions"><button class="btn btn-primary" type="submit">تأكيد التحصيل</button><button class="btn btn-outline" type="button" data-action="traffic-invoice-close">إلغاء</button></div></form>' : "";
       const costForm=trafficInvoiceOpenId===id+":cost" ? '<form class="panel section-gap form-grid two" data-traffic-invoice-action="cost" data-invoice-id="'+esc(id)+'"><h4 class="full">تسجيل سداد تكلفة الفاتورة</h4><label>مبلغ السداد<input name="amount" type="number" min="0.01" max="'+t.costPayable.toFixed(2)+'" step="0.01" required></label><label>تاريخ السداد<input name="date" type="date" value="'+today()+'" required></label><label>طريقة الدفع<select name="method"><option value="cash">نقداً من الخزينة</option><option value="bank_transfer">تحويل بنكي</option></select></label><label>رقم الإيصال<input name="reference" maxlength="120"></label><label class="full">ملاحظات<input name="notes" maxlength="300"></label><div class="full card-actions"><button class="btn btn-primary" type="submit">تأكيد سداد التكلفة</button><button class="btn btn-outline" type="button" data-action="traffic-invoice-close">إلغاء</button></div></form>' : "";
-      const history=(Array.isArray(invoice.collections)?invoice.collections:[]).map(p=>'<div class="summary-line"><span>تحصيل '+dateText(p.date)+' · '+esc(p.reference||"بدون إيصال")+'</span><strong class="positive">'+money(p.amount)+'</strong></div>').join("")+(Array.isArray(invoice.costPayments)?invoice.costPayments:[]).map(p=>'<div class="summary-line"><span>سداد تكلفة '+dateText(p.date)+' · '+esc(p.reference||"بدون إيصال")+'</span><strong class="negative">'+money(p.amount)+'</strong></div>').join("");
+      const history=(Array.isArray(invoice.collections)?invoice.collections:[]).map(p=>'<div class="summary-line"><span>تحصيل '+dateText(p.date)+' · '+esc(p.reference||"بدون إيصال")+'</span><strong class="positive">'+money(p.amount)+'</strong></div>'+(p.transactionId?'<button class="btn btn-danger btn-small" data-action="traffic-invoice-reverse-payment" data-id="'+esc(id)+'" data-payment-id="'+esc(p.id)+'" data-kind="collect">عكس التحصيل</button>':"")).join("")+(Array.isArray(invoice.costPayments)?invoice.costPayments:[]).map(p=>'<div class="summary-line"><span>سداد تكلفة '+dateText(p.date)+' · '+esc(p.reference||"بدون إيصال")+'</span><strong class="negative">'+money(p.amount)+'</strong></div>'+(p.transactionId?'<button class="btn btn-danger btn-small" data-action="traffic-invoice-reverse-payment" data-id="'+esc(id)+'" data-payment-id="'+esc(p.id)+'" data-kind="cost">عكس السداد</button>':"")).join("");
       return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(invoice.customer||"عميل غير محدد")+'</div><div class="data-card-sub">'+(invoice.invoiceNumber?'فاتورة رقم '+esc(invoice.invoiceNumber)+' · ':"")+dateText(invoice.date)+' · '+esc(invoice.description||"فاتورة مرورية")+'</div></div>'+badge(t.receivable<=0.005?"محصلة بالكامل":"مستحق للمعرض",t.receivable<=0.005?"ok":"gold")+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ على العميل</span><strong>'+money(invoice.customerAmount)+'</strong></div><div class="data-cell"><span>التكلفة الفعلية</span><strong>'+money(invoice.actualCost)+'</strong></div><div class="data-cell"><span>صافي الربح</span><strong class="'+(t.profit>=0?"positive":"negative")+'">'+money(t.profit)+'</strong></div><div class="data-cell"><span>المحصل فعليًا</span><strong class="positive">'+money(t.collected)+'</strong></div><div class="data-cell"><span>متبقي على العميل</span><strong class="negative">'+money(t.receivable)+'</strong></div><div class="data-cell"><span>التكلفة المسددة</span><strong>'+money(t.costPaid)+'</strong></div><div class="data-cell"><span>تكلفة غير مسددة</span><strong class="negative">'+money(t.costPayable)+'</strong></div></div><div class="card-actions">'+(t.receivable>0.005?'<button class="btn btn-primary btn-small" data-action="traffic-invoice-collect" data-id="'+esc(id)+'">تسجيل تحصيل</button>':"")+(t.costPayable>0.005?'<button class="btn btn-outline btn-small" data-action="traffic-invoice-cost" data-id="'+esc(id)+'">سداد تكلفة</button>':"")+'</div>'+(history?'<details class="section-gap"><summary>سجل التحصيلات وسداد التكلفة</summary><div class="summary-list">'+history+'</div></details>':"")+collectForm+costForm+'</article>';
     }).join("");
     return heading("الفواتير المرورية","سجل مستقل لكل فاتورة؛ الربح يثبت عند إصدار الفاتورة وتنفيذ الخدمة، والتحصيل وسداد التكلفة يظهران في الخزينة عند حدوثهما فعليًا.",'<button class="btn btn-outline btn-small" data-action="print">طباعة</button>')+
@@ -3059,6 +3061,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     let transaction=null;
     try{
       transaction=await insertFinancialTransaction({transaction_date:date,direction:isCollection?"inflow":"outflow",category:"manual",payment_method:dbPaymentMethod(method),amount:value,car_id:null,person_name:invoice.customer,description:(isCollection?"تحصيل فاتورة مرورية ":"سداد تكلفة فاتورة مرورية ")+(invoice.invoiceNumber||invoice.id)+" — "+invoice.customer+(reference?" — إيصال "+reference:""),reference:reference||invoice.invoiceNumber||null,source_type:isCollection?"traffic_invoice_collection":"traffic_invoice_cost",source_id:invoice.id,source_key:"traffic-invoice-"+kind+":"+invoice.id+":"+paymentId,is_legacy:false});
+      payment.transactionId=transaction.id||"";
       if(!await saveState(true))throw new Error("تعذر حفظ تفاصيل الحركة في سجل الفاتورة.");
       trafficInvoiceOpenId="";render();
       toast(isCollection?"تم تسجيل التحصيل في الخزينة وتحديث المتبقي دون إضافة ربح جديد.":"تم تسجيل سداد التكلفة وخصمها من السيولة الفعلية دون خصمها مرة أخرى من الأرباح.","success");
@@ -3066,6 +3069,40 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       state=previous;try{await saveState(true);}catch(_){}
       if(transaction)try{await reverseFinancialTransaction(transaction,"تعذر إتمام حركة الفاتورة المرورية؛ تم عكس حركة الخزينة.");}
       catch(reverseError){throw new Error("تعذر حفظ الفاتورة وتعذر عكس حركة الخزينة تلقائيًا. أوقف التسجيل وراجع دفتر الحركة فورًا: "+(reverseError.message||"خطأ غير معروف"));}
+      throw error;
+    }
+  }
+
+  async function reverseTrafficInvoicePayment(invoiceId,kind,paymentId) {
+    if(role!=="admin"||!session)throw new Error("لا توجد صلاحية لعكس حركة الفاتورة.");
+    const invoice=(state.trafficInvoices||[]).find(x=>String(x.id)===String(invoiceId));
+    if(!invoice)throw new Error("الفاتورة غير موجودة.");
+    const list=kind==="collect"?invoice.collections:invoice.costPayments;
+    const payment=(Array.isArray(list)?list:[]).find(x=>String(x.id)===String(paymentId));
+    if(!payment||!payment.transactionId)throw new Error("دفعة الفاتورة أو حركتها المرتبطة غير موجودة.");
+    const original=financialTransactions.find(x=>String(x.id)===String(payment.transactionId));
+    if(!original)throw new Error("حركة الخزينة الأصلية غير موجودة؛ أوقف العملية وراجع دفتر الحركة.");
+    if(financialTransactions.some(x=>String(x.reversal_of||"")===String(original.id)))throw new Error("سبق عكس هذه الحركة.");
+    if(isPeriodLocked(original.transaction_date))throw new Error("تاريخ الحركة داخل فترة مقفلة؛ أعد فتحها أولاً.");
+    const reason=prompt("اكتب سبب عكس حركة الفاتورة المرورية:");
+    if(reason===null)return;
+    if(reason.trim().length<4)throw new Error("اكتب سببًا واضحًا لا يقل عن 4 أحرف.");
+    if(!confirm("سيتم إنشاء قيد عكسي وإرجاع المبلغ للمتبقي في سجل الفاتورة. هل تريد المتابعة؟"))return;
+    const previous=clone(state);let reversal=null;
+    try{
+      reversal=await reverseFinancialTransaction(original,reason.trim());
+      if(!reversal)throw new Error("لم يتم إنشاء القيد العكسي.");
+      const current=(state.trafficInvoices||[]).find(x=>String(x.id)===String(invoiceId));
+      const target=kind==="collect"?current.collections:current.costPayments;
+      const index=target.findIndex(x=>String(x.id)===String(paymentId));
+      if(index<0)throw new Error("تعذر العثور على الدفعة أثناء تحديث سجل الفاتورة.");
+      target.splice(index,1);
+      if(!await saveState(true))throw new Error("تعذر حفظ تحديث سجل الفاتورة.");
+      await writeAuditEvent({event_type:"reversal",entity_type:"trafficInvoices",entity_id:invoiceId,description:"عكس "+(kind==="collect"?"تحصيل":"سداد تكلفة")+" فاتورة مرورية: "+reason.trim(),before_data:payment});
+      trafficInvoiceOpenId="";render();toast("تم عكس الحركة وإرجاع المبلغ إلى المتبقي في سجل الفاتورة.","success");
+    }catch(error){
+      state=previous;try{await saveState(true);}catch(_){}
+      if(reversal)try{await reverseFinancialTransaction(reversal,"إلغاء عكس غير مكتمل لحركة فاتورة مرورية.");}catch(_){}
       throw error;
     }
   }
@@ -5276,6 +5313,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     if(role==="admin"&&action==="traffic-invoice-collect"){trafficInvoiceOpenId=String(btn.dataset.id||"")+":collect";render();return;}
     if(role==="admin"&&action==="traffic-invoice-cost"){trafficInvoiceOpenId=String(btn.dataset.id||"")+":cost";render();return;}
     if(role==="admin"&&action==="traffic-invoice-close"){trafficInvoiceOpenId="";render();return;}
+    if(role==="admin"&&action==="traffic-invoice-reverse-payment"){try{await reverseTrafficInvoicePayment(btn.dataset.id,btn.dataset.kind,btn.dataset.paymentId);}catch(error){toast("تعذر عكس الحركة: "+(error.message||"خطأ غير معروف"),"error");}return;}
     if(role==="admin"&&action==="approve-custody-month-close"){
       const month=String(btn.dataset.month||"");
       if(!/^\d{4}-\d{2}$/.test(month))return;
@@ -5366,6 +5404,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(!tx){toast("الحركة غير موجودة.","error");return;}
       if(isPeriodLocked(tx.transaction_date)){toast("لا يمكن عكس حركة داخل فترة مقفلة. أعد فتح الفترة بسبب موثّق أولاً.","error");return;}
       if(["rental_income","rental_expense","rental_deposit","rental_deposit_refund"].includes(tx.source_type)){toast("حركة التأجير مرتبطة ببيانات العقد أو المصروف. لا تعكسها من دفتر الحركة مباشرة حتى لا يختلف رصيد العقد عن الخزنة؛ يلزم تسويتها من قسم التأجير.","error");return;}
+      if(["traffic_invoice_collection","traffic_invoice_cost"].includes(tx.source_type)){toast("حركة الفاتورة المرورية مرتبطة بسجلها. اعكسها من قسم الفواتير المرورية حتى يتحدث المتبقي بشكل صحيح.","error");return;}
       if(financialTransactions.some(item=>String(item.reversal_of||"")===String(tx.id))){toast("هذه الحركة سبق عكسها.","error");return;}
       const reason=prompt("اكتب سبب عكس الحركة المالية:");
       if(reason===null)return;
