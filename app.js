@@ -305,6 +305,7 @@
   let employeeRealtimeRefreshTimer = null;
   let notificationPanelOpen = false;
   let trafficInvoiceOpenId = "";
+  let trafficInvoiceArchiveMonth = "";
   let lastSystemErrorReport = 0;
   const PUSH_API = "/api/push";
 
@@ -3047,17 +3048,33 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(invoice.customer||"عميل غير محدد")+'</div><div class="data-card-sub">'+(invoice.invoiceNumber?'فاتورة رقم '+esc(invoice.invoiceNumber)+' · ':"")+(invoice.date?esc(String(invoice.date).split("-").reverse().join("/")):"—")+' · '+esc(invoice.description||"فاتورة مرورية")+'</div></div>'+badge(t.receivable<=0.005?"محصلة بالكامل":"مستحق للمعرض",t.receivable<=0.005?"ok":"gold")+'</div><div class="data-card-grid"><div class="data-cell"><span>المبلغ على العميل</span><strong>'+money(invoice.customerAmount)+'</strong></div><div class="data-cell"><span>التكلفة الفعلية</span><strong>'+money(invoice.actualCost)+'</strong></div><div class="data-cell"><span>صافي الربح</span><strong class="'+(t.profit>=0?"positive":"negative")+'">'+money(t.profit)+'</strong></div><div class="data-cell"><span>المحصل فعليًا</span><strong class="positive">'+money(t.collected)+'</strong></div><div class="data-cell"><span>متبقي على العميل</span><strong class="negative">'+money(t.receivable)+'</strong></div><div class="data-cell"><span>التكلفة المسددة</span><strong>'+money(t.costPaid)+'</strong></div><div class="data-cell"><span>تكلفة غير مسددة</span><strong class="negative">'+money(t.costPayable)+'</strong></div></div><div class="card-actions">'+(t.receivable>0.005?'<button class="btn btn-primary btn-small" data-action="traffic-invoice-collect" data-id="'+esc(id)+'">تسجيل تحصيل</button>':"")+(t.costPayable>0.005?'<button class="btn btn-outline btn-small" data-action="traffic-invoice-cost" data-id="'+esc(id)+'">سداد تكلفة</button>':"")+'</div>'+(collectionHistory?'<details class="section-gap"><summary>سجل تحصيلات العميل</summary><div class="summary-list">'+collectionHistory+'</div></details>':"")+(settlementHistory?'<details class="section-gap"><summary>سجل سداد التكلفة</summary><div class="summary-list">'+settlementHistory+'</div></details>':"")+collectForm+costForm+'</article>';
     };
     const filteredInvoices=invoices.filter(x=>!query||[x.invoiceNumber,x.customer,x.description,x.notes].some(v=>String(v||"").toLowerCase().includes(query)));
-    const monthGroups=new Map();
-    filteredInvoices.forEach(invoice=>{
-      const key=String(invoice.date||"").slice(0,7)||"بدون تاريخ";
-      if(!monthGroups.has(key))monthGroups.set(key,[]);
-      monthGroups.get(key).push(invoice);
-    });
-    const cards=Array.from(monthGroups.entries()).map(([monthKey,items])=>{
-      const monthTotals=items.reduce((sum,item)=>{const t=trafficInvoiceTotals(item);sum.revenue+=amount(item.customerAmount);sum.cost+=amount(item.actualCost);sum.profit+=t.profit;sum.count++;return sum;},{revenue:0,cost:0,profit:0,count:0});
-      const monthLabel=monthKey==="بدون تاريخ"?"فواتير بدون تاريخ":new Intl.DateTimeFormat("ar-EG",{month:"long",year:"numeric"}).format(new Date(monthKey+"-01T12:00:00"));
-      return '<section class="panel section-gap"><div class="data-card-head"><div><h3>'+esc(monthLabel)+'</h3><div class="panel-note">عدد الفواتير: '+monthTotals.count+'</div></div><div class="text-end"><strong>'+money(monthTotals.profit)+'</strong><div class="panel-note">صافي ربح الشهر</div></div></div><div class="summary-line"><span>إجمالي المستحق على العملاء</span><strong>'+money(monthTotals.revenue)+'</strong></div><div class="summary-line"><span>إجمالي التكلفة</span><strong>'+money(monthTotals.cost)+'</strong></div><div class="data-list">'+items.map(renderInvoiceCard).join("")+'</div></section>';
-    }).join("");
+    const monthKeys=[...new Set(invoices.map(x=>String(x.date||"").slice(0,7)).filter(x=>/^\\d{4}-\\d{2}$/.test(x)))].sort().reverse();
+    if(!trafficInvoiceArchiveMonth||!monthKeys.includes(trafficInvoiceArchiveMonth))trafficInvoiceArchiveMonth=monthKeys[0]||today().slice(0,7);
+    const selectedMonth=trafficInvoiceArchiveMonth;
+    const selectedInvoices=filteredInvoices.filter(x=>String(x.date||"").startsWith(selectedMonth));
+    const monthStart=selectedMonth+"-01";
+    const monthEnd=new Date(Number(selectedMonth.slice(0,4)),Number(selectedMonth.slice(5,7)),0).toISOString().slice(0,10);
+    const monthIssued=invoices.filter(x=>String(x.date||"").startsWith(selectedMonth));
+    const monthTotals=monthIssued.reduce((sum,item)=>{
+      const t=trafficInvoiceTotals(item);
+      const monthCollected=(item.collections||[]).filter(p=>String(p.date||"")>=monthStart&&String(p.date||"")<=monthEnd).reduce((v,p)=>v+amount(p.amount),0);
+      const monthCostPaid=(item.costPayments||[]).filter(p=>String(p.date||"")>=monthStart&&String(p.date||"")<=monthEnd).reduce((v,p)=>v+amount(p.amount),0);
+      const collectedByMonthEnd=(item.collections||[]).filter(p=>String(p.date||"")<=monthEnd).reduce((v,p)=>v+amount(p.amount),0);
+      const paidByMonthEnd=(item.costPayments||[]).filter(p=>String(p.date||"")<=monthEnd).reduce((v,p)=>v+amount(p.amount),0);
+      sum.count++;sum.revenue+=amount(item.customerAmount);sum.cost+=amount(item.actualCost);sum.profit+=t.profit;
+      sum.monthCollected+=monthCollected;sum.monthCostPaid+=monthCostPaid;
+      sum.endReceivable+=Math.max(0,amount(item.customerAmount)-collectedByMonthEnd);
+      sum.endCostPayable+=Math.max(0,amount(item.actualCost)-paidByMonthEnd);
+      sum.currentCollected+=t.collected;sum.currentCostPaid+=t.costPaid;
+      sum.currentReceivable+=t.receivable;sum.currentCostPayable+=t.costPayable;
+      return sum;
+    },{count:0,revenue:0,cost:0,profit:0,monthCollected:0,monthCostPaid:0,endReceivable:0,endCostPayable:0,currentCollected:0,currentCostPaid:0,currentReceivable:0,currentCostPayable:0});
+    const monthLabel=new Intl.DateTimeFormat("ar-EG",{month:"long",year:"numeric"}).format(new Date(selectedMonth+"-01T12:00:00"));
+    const selectedIndex=monthKeys.indexOf(selectedMonth);
+    const monthOptions=monthKeys.map(key=>'<option value="'+key+'" '+(key===selectedMonth?"selected":"")+'>'+esc(new Intl.DateTimeFormat("ar-EG",{month:"long",year:"numeric"}).format(new Date(key+"-01T12:00:00")))+'</option>').join("");
+    const archiveControls='<div class="panel section-gap"><div class="data-card-head"><div><h3>الأرشيف الشهري للفواتير</h3><p class="panel-note">اختر الشهر والسنة لعرض حركة الشهر والوضع الحالي لفواتيره.</p></div><div class="card-actions"><button class="btn btn-outline btn-small" type="button" data-traffic-month-step="1" '+(selectedIndex<0||selectedIndex>=monthKeys.length-1?"disabled":"")+'>الشهر السابق</button><button class="btn btn-outline btn-small" type="button" data-traffic-month-step="-1" '+(selectedIndex<=0?"disabled":"")+'>الشهر التالي</button></div></div><label>الشهر والسنة<select id="trafficInvoiceArchiveMonth">'+(monthOptions||'<option value="'+selectedMonth+'">'+esc(monthLabel)+'</option>')+'</select></label></div>';
+    const monthActivity='<section class="panel section-gap"><h3>حركة '+esc(monthLabel)+' فقط</h3><div class="kpi-grid">'+kpi("عدد الفواتير",String(monthTotals.count),"الفواتير الصادرة خلال الشهر","blue")+kpi("إجمالي تكلفة الفواتير",money(monthTotals.cost),"تكلفة فواتير هذا الشهر","red")+kpi("تحصيلات الشهر",money(monthTotals.monthCollected),"ما تم قبضه خلال الشهر","green")+kpi("مدفوعات محمود خلال الشهر",money(monthTotals.monthCostPaid),"ما تم سداده خلال الشهر","red")+'</div><div class="summary-line"><span>متبقي العملاء بنهاية الشهر</span><strong>'+money(monthTotals.endReceivable)+'</strong></div><div class="summary-line"><span>متبقي مستحق لمحمود بنهاية الشهر</span><strong>'+money(monthTotals.endCostPayable)+'</strong></div><p class="panel-note">الأرصدة بنهاية الشهر محسوبة من دفعات وتحصيلات فواتير هذا الشهر حتى آخر يوم فيه فقط.</p></section>';
+    const currentPosition='<section class="panel section-gap"><h3>الوضع الحالي لفواتير '+esc(monthLabel)+'</h3><div class="kpi-grid">'+kpi("إجمالي ما تم تحصيله حتى الآن",money(monthTotals.currentCollected),"بما في ذلك التحصيلات اللاحقة","green")+kpi("إجمالي ما تم سداده لمحمود",money(monthTotals.currentCostPaid),"بما في ذلك السداد اللاحق","red")+kpi("المتبقي الحالي على العملاء",money(monthTotals.currentReceivable),"الرصيد القائم الآن","gold")+kpi("المتبقي الحالي لمحمود",money(monthTotals.currentCostPayable),"الرصيد القائم الآن","gold")+'</div></section>';
     const collectionOptions=invoices.filter(x=>trafficInvoiceTotals(x).receivable>0.005).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.invoiceNumber?("فاتورة "+x.invoiceNumber+" — "):"")+esc(x.customer||"عميل")+' · متبقي '+money(trafficInvoiceTotals(x).receivable)+'</option>').join("");
     const settlementOptions=invoices.filter(x=>trafficInvoiceTotals(x).costPayable>0.005).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.invoiceNumber?("فاتورة "+x.invoiceNumber+" — "):"")+esc(x.customer||"عميل")+' · مستحق السداد '+money(trafficInvoiceTotals(x).costPayable)+'</option>').join("");
     const independentForms='<div class="grid-two section-gap">'+
@@ -3067,7 +3084,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       independentForms+
       '<section class="panel section-gap"><h3>تسجيل فاتورة مرورية جديدة</h3><p class="panel-note">أدخل المبلغ المطلوب من العميل والتكلفة الفعلية. لا تتغير الخزينة عند إصدار الفاتورة؛ سجّل التحصيل وسداد التكلفة كلٌ على حدة عند حدوثه.</p><form id="trafficInvoiceCreateForm" class="form-grid"><label>رقم الفاتورة (اختياري)<input name="invoiceNumber" maxlength="80"></label><label>تاريخ الفاتورة وتنفيذ الخدمة<input name="date" type="date" value="'+today()+'" required></label><label>اسم العميل<input name="customer" maxlength="140" required></label><label>بيان الخدمة<input name="description" maxlength="240" required></label><label>المبلغ المطلوب من العميل (ج.م)<input name="customerAmount" type="number" min="0.01" step="0.01" required></label><label>التكلفة الفعلية (ج.م)<input name="actualCost" type="number" min="0" step="0.01" required></label><label class="full">ملاحظات<input name="notes" maxlength="500"></label><div class="full"><button class="btn btn-primary" type="submit">حفظ الفاتورة وإثبات ربحها</button></div></form></section>'+
       '<section class="panel section-gap"><h3>ملخص الفواتير المسجلة</h3><div class="kpi-grid">'+kpi("عدد الفواتير",String(invoices.length),"إجمالي الفواتير المسجلة","blue")+kpi("إجمالي المستحق على العملاء",money(totals.revenue),"قيمة الفواتير الصادرة","blue")+kpi("إجمالي التكلفة الفعلية",money(totals.cost),"تكاليف الفواتير","red")+kpi("صافي الربح",money(totals.profit),"الإيراد ناقص التكلفة","green")+kpi("المحصل فعليًا",money(totals.collected),"لا يشمل الذمم غير المحصلة","green")+kpi("متبقي للعملاء",money(totals.receivable),"ذمم الفواتير المرورية","gold")+kpi("تكاليف لم تُسدد",money(totals.costPayable),"التزامات تكلفة قائمة","")+'</div><p class="panel-note">المبالغ المحصلة وسداد التكلفة لا تُضاف مرة أخرى إلى الأرباح؛ أثرها النقدي فقط يُسجل في دفتر الحركة والخزينة.</p></section>'+
-      '<section class="panel section-gap"><h3>سجل الفواتير حسب الشهر والسنة</h3>'+(cards?cards:empty(query?"لا توجد فواتير مطابقة للبحث.":"لا توجد فواتير مرورية مسجلة بعد."))+'</section>';
+      archiveControls+monthActivity+currentPosition+
+      '<section class="panel section-gap"><h3>فواتير '+esc(monthLabel)+'</h3><div class="data-list">'+(selectedInvoices.length?selectedInvoices.map(renderInvoiceCard).join(""):empty(query?"لا توجد فواتير مطابقة للبحث في هذا الشهر.":"لا توجد فواتير مسجلة في هذا الشهر."))+'</div></section>';
   }
   async function submitTrafficInvoiceCreate(form) {
     if(role!=="admin"||!session)throw new Error("لا توجد صلاحية لتسجيل الفواتير المرورية.");
@@ -4809,6 +4827,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     renderNotificationPanel();
   });
   $("mainContent").addEventListener("click",async(event)=>{
+    const trafficMonthStep=event.target.closest("[data-traffic-month-step]");
+    if(trafficMonthStep){const keys=[...new Set((state.trafficInvoices||[]).map(x=>String(x.date||"").slice(0,7)).filter(x=>/^\\d{4}-\\d{2}$/.test(x)))].sort().reverse();const index=keys.indexOf(trafficInvoiceArchiveMonth);const next=index+Number(trafficMonthStep.dataset.trafficMonthStep||0);if(next>=0&&next<keys.length)trafficInvoiceArchiveMonth=keys[next];render();return;}
     if(event.target.closest('[data-action="open-rental-owners"]')){currentView="rentalOwners";render();return;}
     const monthStep=event.target.closest("[data-expense-month-step]");
     if(monthStep){shiftExpenseLedgerMonth(Number(monthStep.dataset.expenseMonthStep)||0);render();return;}
@@ -4884,6 +4904,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       await markNotificationRead(read.dataset.notificationRead);
     }
   });
+
+  $("mainContent").addEventListener("change",(event)=>{if(event.target&&event.target.id==="trafficInvoiceArchiveMonth"){trafficInvoiceArchiveMonth=String(event.target.value||"");render();}});
 
   $("mainContent").addEventListener("submit",async(event)=>{
     const form=event.target;
