@@ -316,7 +316,7 @@
   let trafficInvoiceOpenId = "";
   let trafficInvoiceArchiveYear = "";
   let trafficInvoiceArchiveMonth = "";
-  let trafficInvoiceArchiveDay = ""
+  let trafficInvoiceArchiveDay = "";
   let lastSystemErrorReport = 0;
   const PUSH_API = "/api/push";
 
