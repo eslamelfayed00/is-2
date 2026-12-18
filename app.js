@@ -111,7 +111,7 @@
   });
   const titles = {
     overview:"الرئيسية", cars:"السيارات", rentals:"تأجير السيارات", rentalOwners:"مستحقات ملاك سيارات التأجير", expenses:"المصروفات",
-    receivables:"المبالغ المتبقية", debts:"الذمم والأقساط",
+    receivables:"المبالغ المتبقية", debts:"الذمم والأقساط", debtSettlements:"تحصيل وسداد الذمم",
     capital:"رأس المال والخزينة", partners:"حركة الشركاء",
     cashbook:"دفتر الحركة والخزينة", inventory:"مخزون السيارات والأرباح",
     customers:"حسابات العملاء", financeCommissions:"عمولات التمويل", reminders:"التنبيهات والاستحقاقات",
@@ -521,6 +521,9 @@
   let selectedCustomer = "";
   let currentView = "overview";
   let debtSectionTab = "installments";
+  let debtSettlementTab = "receivable";
+  let debtSettlementOpenId = "";
+  let debtSettlementSaving = false;
   let editingCollection = null;
   let editingId = null;
   let saving = false;
@@ -2985,6 +2988,43 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     return intro+tabs+renderCollection("debts","الذمم المالية المسجلة","الذمم المستقلة المسجلة على العملاء والجهات.",debtCard)+renderCarBalancesInDebts();
   }
 
+  function renderDebtSettlements() {
+    const all=Array.isArray(state.debts)?state.debts:[];
+    const receivableTotal=all.filter(d=>String(d.nature||"").includes("لنا")).reduce((sum,d)=>sum+debtRemaining(d),0);
+    const payableTotal=all.filter(d=>String(d.nature||"").includes("علينا")).reduce((sum,d)=>sum+debtRemaining(d),0);
+    const isReceivable=debtSettlementTab==="receivable";
+    const directionLabel=isReceivable?"لنا":"علينا";
+    const query=String(($("globalSearch").value||"")).trim().toLowerCase();
+    const rows=all.filter(d=>String(d.nature||"").includes(directionLabel)&&debtRemaining(d)>0.005)
+      .filter(d=>!query||[d.partyName,d.description,d.phone,d.notes].some(value=>String(value||"").toLowerCase().includes(query)))
+      .sort((a,b)=>debtRemaining(b)-debtRemaining(a));
+    const total=rows.reduce((sum,d)=>sum+debtRemaining(d),0);
+    const cards=rows.map(debt=>{
+      const remaining=debtRemaining(debt);
+      const paid=Math.max(0,amount(debt.totalAmount)-remaining);
+      const linkedCar=debt.sourceCarId?(state.cars||[]).find(car=>String(car.id)===String(debt.sourceCarId)):null;
+      const history=Array.isArray(debt.settlementHistory)?debt.settlementHistory:[];
+      const methodLabels={cash:"نقداً",bank_transfer:"تحويل بنكي",check:"شيك",card:"بطاقة",other:"أخرى"};
+      const historyMarkup=history.slice().reverse().map(payment=>
+        '<div class="summary-line"><span>'+dateText(payment.date)+' · '+esc(methodLabels[payment.method]||payment.method||"غير محدد")+
+        (payment.reference?' · مرجع '+esc(payment.reference):'')+
+        (payment.notes?' · '+esc(payment.notes):'')+
+        '</span><strong class="positive">'+money(payment.amount)+'</strong></div>'
+      ).join("");
+      const historySection='<details class="section-gap"><summary class="btn btn-outline btn-small" style="display:inline-flex;cursor:pointer">سجل الدفعات ('+history.length+')</summary><div class="summary-list section-gap">'+(historyMarkup||'<p class="panel-note">لا توجد دفعات مسجلة من شاشة التسوية حتى الآن.</p>')+'</div></details>';
+      const paymentForm=debtSettlementOpenId===String(debt.id)
+        ? '<form id="debtSettlementForm" class="panel section-gap" data-debt-id="'+esc(debt.id)+'"><h4>'+(isReceivable?"تسجيل تحصيل من ":"تسجيل سداد إلى ")+esc(debt.partyName||"جهة غير محددة")+'</h4><p class="panel-note">المتاح '+(isReceivable?"للتحصيل":"للسداد")+' الآن: <strong>'+money(remaining)+'</strong>. لا يمكن تسجيل دفعة أكبر من المتبقي.</p><div class="form-grid two"><label>مبلغ الدفعة (ج.م)<input name="amount" type="number" min="0.01" max="'+remaining.toFixed(2)+'" step="0.01" required></label><label>تاريخ الدفعة<input name="date" type="date" value="'+today()+'" required></label><label>طريقة الدفع<select name="method" required><option value="cash">نقداً</option><option value="bank_transfer">تحويل بنكي</option><option value="check">شيك</option><option value="card">بطاقة</option><option value="other">أخرى</option></select></label><label>رقم الإيصال / المرجع<input name="reference" maxlength="120" placeholder="اختياري"></label><label class="full">ملاحظات<input name="notes" maxlength="300" placeholder="اختياري"></label><div class="full card-actions"><button class="btn btn-primary" type="submit">تأكيد '+(isReceivable?"التحصيل":"السداد")+'</button><button class="btn btn-outline" type="button" data-action="close-debt-settlement">إلغاء</button></div></div></form>'
+        : '<div class="card-actions"><button class="btn btn-primary btn-small" data-action="open-debt-settlement" data-id="'+esc(debt.id)+'">'+(isReceivable?"تسجيل تحصيل":"تسجيل سداد")+'</button></div>';
+      return '<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(debt.partyName||"جهة غير محددة")+'</div><div class="data-card-sub">'+esc(debt.description||"ذمة مالية")+' · الاستحقاق '+dateText(debt.dueDate)+(debt.phone?' · '+esc(debt.phone):'')+'</div></div>'+badge(remaining<=0.005?"تم السداد":(debt.status||"قيد المتابعة"),remaining<=0.005?"ok":(debt.status==="متأخر"?"warn":"gold"))+'</div><div class="data-card-grid"><div class="data-cell"><span>أصل الذمة</span><strong>'+money(debt.totalAmount)+'</strong></div><div class="data-cell"><span>إجمالي المدفوع</span><strong class="positive">'+money(paid)+'</strong></div><div class="data-cell"><span>المتبقي</span><strong class="negative">'+money(remaining)+'</strong></div><div class="data-cell"><span>طبيعة المستحق</span><strong>'+esc(isReceivable?"مستحق للمعرض":"مستحق على المعرض")+'</strong></div>'+(linkedCar?'<div class="data-cell"><span>السيارة المرتبطة</span><strong>'+esc(linkedCar.model||"سيارة")+'</strong></div>':'')+'</div>'+historySection+paymentForm+'</article>';
+    }).join("");
+    const tabs='<div class="debt-tabs" role="tablist" aria-label="نوع التسوية"><button type="button" class="debt-tab '+(isReceivable?"is-active":"")+'" data-debt-settlement-tab="receivable" role="tab" aria-selected="'+(isReceivable?"true":"false")+'">تحصيل مستحقات لنا</button><button type="button" class="debt-tab '+(!isReceivable?"is-active":"")+'" data-debt-settlement-tab="payable" role="tab" aria-selected="'+(!isReceivable?"true":"false")+'">سداد مستحقات علينا</button></div>';
+    return heading("تحصيل وسداد الذمم","اختر اتجاه المستحق، ثم افتح الشخص وسجل دفعة مستقلة. يظل أصل الذمة محفوظاً ويُحدّث المدفوع والمتبقي مع تسجيل حركة خزينة واحدة.",'<button class="btn btn-outline btn-small" data-action="print">طباعة</button>')+
+      '<div class="kpi-grid">'+kpi("مستحقات لنا",money(receivableTotal),"المبالغ المفتوحة للتحصيل","green")+kpi("مستحقات علينا",money(payableTotal),"المبالغ المفتوحة للسداد","red")+'</div>'+
+      '<section class="panel section-gap"><p class="panel-note">هذا القسم يعرض الذمم المسجلة بالفعل فقط. لا يتم تعديل أي رصيد عند فتح الصفحة؛ يتغير المدفوع والمتبقي فقط بعد تأكيد دفعة جديدة.</p>'+tabs+
+      '<div class="partner-balance-head section-gap"><div><h3>'+(isReceivable?"الأشخاص والجهات المطلوب التحصيل منهم":"الأشخاص والجهات المطلوب السداد لهم")+'</h3><p class="panel-note">'+rows.length+' مستحق مفتوح · إجمالي '+money(total)+'</p></div>'+badge(rows.length+" سجل",rows.length?"gold":"ok")+'</div>'+
+      (cards?'<div class="data-list">'+cards+'</div>':empty(query?"لا توجد ذمم مفتوحة مطابقة للبحث.":(isReceivable?"لا توجد مبالغ مستحقة للمعرض حالياً.":"لا توجد مبالغ مستحقة على المعرض حالياً.")))+'</section>';
+  }
+
   function renderReceivables() {
     const cars = state.cars.filter(c=>carRemaining(c)>0).map(c=>({kind:"car",item:c,remaining:carRemaining(c),name:c.customer || "بدون اسم عميل",description:c.model || "سيارة"}));
     const debts = state.debts.filter(d=>String(d.nature||"").includes("لنا") && debtRemaining(d)>0).map(d=>({kind:"debt",item:d,remaining:debtRemaining(d),name:d.partyName || "بدون اسم",description:d.description || "ذمة مالية"}));
@@ -3874,6 +3914,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if (currentView === "rentalOwners") host.innerHTML = renderRentalOwners();
     else if (currentView === "expenses") host.innerHTML = renderAdminExpenses();
     else if (currentView === "debts") host.innerHTML = renderDebtsWorkspace();
+    else if (currentView === "debtSettlements") host.innerHTML = renderDebtSettlements();
     else if (currentView === "capital") host.innerHTML = renderCollection("capital","رأس المال وحركة الخزينة","الإيداعات والمسحوبات وحركة الشركاء.",capitalCard) +
       '<section class="panel section-gap"><h3>ملخص رأس المال</h3><div class="summary-list"><div class="summary-line"><span>إجمالي الإيداعات</span><strong class="positive">' + money(metrics().capitalIn) + '</strong></div><div class="summary-line"><span>إجمالي المسحوبات</span><strong class="negative">' + money(metrics().capitalOut) + '</strong></div><div class="summary-line"><span>أرباح من أشخاص</span><strong class="positive">' + money(metrics().profitFromPeople) + '</strong></div><div class="summary-line"><span>خسائر لأشخاص</span><strong class="negative">' + money(metrics().lossToPeople) + '</strong></div><div class="summary-line"><span>صافي الحركة بعد الأرباح والخسائر</span><strong class="' + (metrics().capitalNet >= 0 ? 'positive' : 'negative') + '">' + money(metrics().capitalNet) + '</strong></div></div></section>' + renderCapitalProfitLossStatement() + renderPartnerBalances();
     else if (currentView === "partners") host.innerHTML = renderPartners();
@@ -4648,6 +4689,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     }
     const debtTab=event.target.closest("[data-debt-tab]");
     if(debtTab){debtSectionTab=debtTab.dataset.debtTab==="debts"?"debts":"installments";render();return;}
+    const debtSettlementTabButton=event.target.closest("[data-debt-settlement-tab]");
+    if(debtSettlementTabButton){debtSettlementTab=debtSettlementTabButton.dataset.debtSettlementTab==="payable"?"payable":"receivable";debtSettlementOpenId="";render();return;}
+    const openDebtSettlement=event.target.closest('[data-action="open-debt-settlement"]');
+    if(openDebtSettlement){debtSettlementOpenId=String(openDebtSettlement.dataset.id||"");render();return;}
+    if(event.target.closest('[data-action="close-debt-settlement"]')){debtSettlementOpenId="";render();return;}
     if(event.target.closest('[data-action="open-notifications"]')){
       notificationPanelOpen=true;
       renderNotificationPanel();
@@ -4661,6 +4707,81 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   $("mainContent").addEventListener("submit",async(event)=>{
     const form=event.target;
+    if(form instanceof HTMLFormElement && form.id==="debtSettlementForm"){
+      event.preventDefault();
+      if(role!=="admin"||!session){toast("انتهت جلسة الإدارة أو لا توجد صلاحية للحفظ.","error");return;}
+      if(debtSettlementSaving)return;
+      debtSettlementSaving=true;
+      const submitButton=form.querySelector('button[type="submit"]');
+      if(submitButton)submitButton.disabled=true;
+      let transaction=null;
+      let previous=null;
+      let stateTouched=false;
+      let stateSaved=false;
+      try{
+        const formData=new FormData(form);
+        const debtId=String(form.dataset.debtId||"");
+        const debt=(state.debts||[]).find(item=>String(item.id)===debtId);
+        const paymentAmount=num(formData.get("amount"));
+        const paymentDate=String(formData.get("date")||"");
+        const method=String(formData.get("method")||"cash");
+        const reference=String(formData.get("reference")||"").trim();
+        const notes=String(formData.get("notes")||"").trim();
+        if(!debt)throw new Error("الذمة المطلوبة غير موجودة؛ حدّث الصفحة وحاول مرة أخرى.");
+        const remaining=debtRemaining(debt);
+        if(!Number.isFinite(paymentAmount)||paymentAmount<=0||paymentAmount>remaining+0.0001)throw new Error("مبلغ الدفعة يجب أن يكون أكبر من صفر ولا يتجاوز المتبقي ("+money(remaining)+").");
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate))throw new Error("اختر تاريخاً صحيحاً للدفعة.");
+        const isReceivable=String(debt.nature||"").includes("لنا");
+        const isPayable=String(debt.nature||"").includes("علينا");
+        if(!isReceivable&&!isPayable)throw new Error("اتجاه الذمة غير محدد؛ لم يتم تسجيل أي حركة.");
+        previous=clone(state);
+        const paymentId=makeId();
+        const description=(isReceivable?"تحصيل ذمة من ":"سداد ذمة إلى ")+String(debt.partyName||"جهة غير محددة")+" — "+String(debt.description||"ذمة مالية")+(notes?" — "+notes:"");
+        transaction=await insertFinancialTransaction({
+          transaction_date:paymentDate,
+          direction:isReceivable?"inflow":"outflow",
+          category:debt.sourceCarId?"car_purchase":"manual",
+          payment_method:dbPaymentMethod(method),
+          amount:paymentAmount,
+          car_id:debt.sourceCarId?String(debt.sourceCarId):null,
+          person_name:String(debt.partyName||""),
+          description,
+          reference:reference||null,
+          source_type:"debt_settlement",
+          source_id:debtId,
+          source_key:"debt-settlement:"+debtId+":"+paymentId,
+          is_legacy:false
+        });
+        const currentDebt=(state.debts||[]).find(item=>String(item.id)===debtId);
+        if(!currentDebt)throw new Error("اختفى سجل الذمة قبل حفظ الدفعة.");
+        currentDebt.settlementHistory=Array.isArray(currentDebt.settlementHistory)?currentDebt.settlementHistory:[];
+        currentDebt.settlementHistory.push({id:paymentId,date:paymentDate,amount:paymentAmount,method:dbPaymentMethod(method),reference,notes,transactionId:transaction.id||""});
+        if(!currentDebt.sourceCarId)currentDebt.paidAmount=amount(currentDebt.paidAmount)+paymentAmount;
+        stateTouched=true;
+        const remainingAfter=debtRemaining(currentDebt);
+        if(remainingAfter<=0.005)currentDebt.status="تم السداد";
+        else if(currentDebt.status==="تم السداد")currentDebt.status="قيد المتابعة";
+        if(!await saveState(true))throw new Error("لم يؤكد النظام حفظ سجل الذمة. ستتم محاولة عكس حركة الخزينة وإرجاع الحالة السابقة.");
+        stateSaved=true;
+        debtSettlementOpenId="";
+        render();
+        toast((isReceivable?"تم تسجيل التحصيل":"تم تسجيل السداد")+" وحفظ الدفعة في سجل الذمة ودفتر الحركة.","success");
+      }catch(error){
+        if(stateTouched&&previous){
+          state=previous;
+          try{await saveState(true);}catch(rollbackStateError){console.warn("debt settlement state rollback failed",rollbackStateError.message);}
+        }
+        if(transaction&&!stateSaved){
+          try{await reverseFinancialTransaction(transaction,"تعذر حفظ تسوية الذمم؛ تم عكس حركة الخزينة.");}
+          catch(reverseError){toast("تعذر حفظ التسوية وتعذر عكس حركة الخزينة تلقائياً. أوقف التسجيل وراجع دفتر الحركة فوراً: "+(reverseError.message||"خطأ غير معروف"),"error");return;}
+        }
+        toast("تعذر تسجيل الدفعة: "+(error.message||"خطأ غير معروف"),"error");
+      }finally{
+        debtSettlementSaving=false;
+        if(submitButton)submitButton.disabled=false;
+      }
+      return;
+    }
     if(!(form instanceof HTMLFormElement))return;
     const rentalForms=["rental-car-form","rental-car-edit-form","rental-contract-form","rental-contract-edit-form","rental-expense-form","rental-owner-payout-form"];
     const isRentalPayment=form.classList.contains("rental-payment-form");
