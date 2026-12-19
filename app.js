@@ -51,7 +51,7 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage }
   });
 
-  // Isolated trader-advance ledger API. It never writes to the showroom cashbook.
+  // Isolated trader advances: the RPC writes a dedicated cashbook source and never edits showroom records.
   window.ISMotorsTraderAdvances = {
     isAdmin: () => role === "admin",
     load: async () => {
@@ -71,7 +71,9 @@
         p_amount: Number(row.amount),
         p_movement_date: row.movement_date,
         p_payment_method: row.payment_method,
-        p_note: row.note || ""
+        p_note: row.note || "",
+        p_commission_amount: Number(row.commission_amount || 0),
+        p_related_advance_id: row.related_advance_id || null
       });
       if (result.error) throw result.error;
       return result.data;
