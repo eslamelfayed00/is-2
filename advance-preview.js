@@ -48,7 +48,7 @@
         <div class="advp-actions"><button class="btn btn-primary" type="submit">تسجيل التحصيل</button></div>
       </form>` : '<p class="muted">لا توجد سلف مستحقة للتحصيل حاليًا.</p>'}</section>`;
     const list = traders.length ? traders.map(n=>{const t=totals(n);return `<tr><td>${esc(n)}</td><td>${money(t.lent)}</td><td>${money(t.paid)}</td><td><strong>${money(t.due)}</strong></td></tr>`}).join("") : '<tr><td colspan="4" class="advp-empty">لا توجد مديونيات مفتوحة.</td></tr>';
-    const ledger = history.length ? [...history].reverse().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.trader)}</td><td>${x.kind==="lend"?"صرف سلفة":"تحصيل سلفة"}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.note||"—")}</td></tr>`).join("") : '<tr><td colspan="6" class="advp-empty">لا توجد حركات مسجلة في هذه المعاينة.</td></tr>';
+    const ledger = history.length ? [...history].reverse().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.trader)}</td><td>${x.kind==="lend"?"صرف سلفة":"تحصيل سلفة"}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.note||"—")}</td><td><button type="button" class="btn btn-outline advp-edit" data-advance-edit="${esc(x.id)}">تعديل</button></td></tr>`).join("") : '<tr><td colspan="7" class="advp-empty">لا توجد حركات مسجلة في هذه المعاينة.</td></tr>';
     mainContent.innerHTML = `
       <div class="advp-notice" role="note">نسخة تجريبية فقط: البيانات مؤقتة داخل الصفحة، ولا يتم حفظها في قاعدة البيانات أو التأثير على الخزنة أو أي أرصدة فعلية.</div>
       <section class="advp-stats">
@@ -60,7 +60,7 @@
       <div class="advp-tabs"><button type="button" class="btn ${mode==="lend"?"btn-primary":"btn-outline"}" data-advance-mode="lend">＋ صرف سلفة</button><button type="button" class="btn ${mode==="collect"?"btn-primary":"btn-outline"}" data-advance-mode="collect">↙ تحصيل سلفة</button></div></section>
       ${lendForm}
       <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">الأرصدة المفتوحة</p><h2>التجار أصحاب المديونيات</h2></div></div><div class="advp-table-wrap"><table class="advp-table"><thead><tr><th>اسم التاجر</th><th>إجمالي السلف</th><th>المسدد</th><th>المديونية الحالية</th></tr></thead><tbody>${list}</tbody></table></div></section>
-      <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">سجل كامل</p><h2>كشف حركة السلف</h2></div></div><div class="advp-table-wrap"><table class="advp-table"><thead><tr><th>التاريخ</th><th>التاجر</th><th>نوع الحركة</th><th>المبلغ</th><th>الطريقة</th><th>البيان</th></tr></thead><tbody>${ledger}</tbody></table></div><p class="muted">عند سداد التاجر بالكامل يختفي من قائمة المديونيات المفتوحة، وتظل حركاته محفوظة هنا للمراجعة.</p></section>`;
+      <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">سجل كامل</p><h2>كشف حركة السلف</h2></div></div><div class="advp-table-wrap"><table class="advp-table"><thead><tr><th>التاريخ</th><th>التاجر</th><th>نوع الحركة</th><th>المبلغ</th><th>الطريقة</th><th>البيان</th><th>إجراء</th></tr></thead><tbody>${ledger}</tbody></table></div><p class="muted">عند سداد التاجر بالكامل يختفي من قائمة المديونيات المفتوحة، وتظل حركاته محفوظة هنا للمراجعة.</p></section>`;
     const select = document.getElementById("advanceTraderSelect");
     if (select) select.addEventListener("change", () => { selectedTrader=select.value; const due=document.getElementById("advanceCurrentDue"); if(due) due.value=selectedTrader?money(totals(selectedTrader).due):"اختر التاجر أولاً"; });
   }
@@ -83,7 +83,7 @@
       .advp-tabs{display:flex;gap:10px;flex-wrap:wrap}.advp-form{display:grid;gap:14px}.advp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
       .advp-form label{display:grid;gap:6px;font-size:13px;color:var(--muted,#64748b)}.advp-form input,.advp-form select{width:100%;min-height:43px;border:1px solid var(--border-color,#d9e2ec);border-radius:10px;padding:9px 12px;background:#fff;color:#20354a;font:inherit}
       .advp-table-wrap{overflow:auto} .advp-table{width:100%;border-collapse:collapse;min-width:570px}.advp-table th,.advp-table td{padding:12px 10px;border-bottom:1px solid var(--border-color,#e8edf3);text-align:right;font-size:13px}.advp-table th{background:#f6f9fc;color:#63758a;font-weight:700}.advp-empty{text-align:center;color:#7b8998;padding:20px}
-      .advp-actions{display:flex;justify-content:flex-start;margin-top:3px}
+      .advp-edit{padding:5px 10px!important;font-size:12px!important}.advp-actions{display:flex;justify-content:flex-start;margin-top:3px}
       @media(max-width:700px){.advp-stats{grid-template-columns:1fr}.advp-grid{grid-template-columns:1fr}.advp-card{padding:14px}}
     `;
     document.head.appendChild(style);
@@ -115,17 +115,50 @@
       event.preventDefault(); const f=new FormData(event.target); const trader=String(f.get("trader")||"").trim(), amount=Number(f.get("amount"));
       if(!trader||!Number.isFinite(amount)||amount<=0)return;
       advances.push({id:crypto.randomUUID(),trader,amount,paid:0,date:f.get("date"),method:f.get("method"),note:f.get("note")});
-      history.push({trader,amount,kind:"lend",date:f.get("date"),method:f.get("method"),note:f.get("note")});
+      history.push({id:crypto.randomUUID(),advanceId:advances[advances.length-1].id,trader,amount,kind:"lend",date:f.get("date"),method:f.get("method"),note:f.get("note")});
       render();
     }
     if(event.target.id==="advanceCollectForm"){
       event.preventDefault(); const f=new FormData(event.target); const trader=String(f.get("trader")||""), amount=Number(f.get("amount")), due=totals(trader).due;
       if(!trader||!Number.isFinite(amount)||amount<=0||amount>due){alert("تأكد من اختيار التاجر وأن مبلغ التحصيل لا يتجاوز المديونية الحالية.");return;}
-      let left=amount;
-      advances.filter(x=>x.trader===trader && x.amount>x.paid).forEach(x=>{if(left<=0)return;const part=Math.min(left,x.amount-x.paid);x.paid+=part;left-=part;});
-      history.push({trader,amount,kind:"collect",date:f.get("date"),method:f.get("method"),note:"تحصيل سلفة"});
+      let left=amount; const allocations=[];
+      advances.filter(x=>x.trader===trader && x.amount>x.paid).forEach(x=>{if(left<=0)return;const part=Math.min(left,x.amount-x.paid);x.paid+=part;left-=part;allocations.push({advanceId:x.id,amount:part});});
+      history.push({id:crypto.randomUUID(),trader,amount,kind:"collect",allocations,date:f.get("date"),method:f.get("method"),note:"تحصيل سلفة"});
       selectedTrader=trader; render();
     }
+  });
+
+  document.addEventListener("click", event => {
+    const btn=event.target.closest("[data-advance-edit]");
+    if(!btn) return;
+    const row=history.find(x=>x.id===btn.dataset.advanceEdit);
+    if(!row) return;
+    const ask=(label,value)=>{const v=prompt(label,value??"");return v===null?null:v.trim();};
+    const trader=ask("اسم التاجر",row.trader); if(trader===null||!trader)return;
+    const amountText=ask("المبلغ بالجنيه",String(row.amount)); if(amountText===null)return;
+    const amount=Number(amountText); if(!Number.isFinite(amount)||amount<=0){alert("أدخل مبلغًا صحيحًا أكبر من صفر.");return;}
+    const date=ask("التاريخ (YYYY-MM-DD)",row.date); if(date===null||!date)return;
+    const method=ask("طريقة الحركة",row.method); if(method===null||!method)return;
+    const note=ask("البيان / الملاحظات",row.note||""); if(note===null)return;
+    if(row.kind==="lend"){
+      const advance=advances.find(x=>x.id===row.advanceId);
+      if(!advance){alert("تعذر العثور على السلفة المرتبطة بهذه الحركة.");return;}
+      if(amount<advance.paid){alert("لا يمكن تخفيض السلفة عن المبلغ الذي تم تحصيله منها بالفعل.");return;}
+      const oldTrader=advance.trader;
+      advance.trader=trader; advance.amount=amount; advance.date=date; advance.method=method; advance.note=note;
+      if(oldTrader!==trader) history.filter(h=>h.kind==="collect"&&(h.allocations||[]).some(a=>a.advanceId===advance.id)).forEach(h=>h.trader=trader);
+      row.trader=trader; row.amount=amount; row.date=date; row.method=method; row.note=note;
+    } else {
+      const oldAllocations=row.allocations||[];
+      oldAllocations.forEach(a=>{const x=advances.find(v=>v.id===a.advanceId);if(x)x.paid=Math.max(0,x.paid-a.amount);});
+      const due=totals(trader).due;
+      if(amount>due){oldAllocations.forEach(a=>{const x=advances.find(v=>v.id===a.advanceId);if(x)x.paid+=a.amount;});alert("مبلغ التحصيل أكبر من المديونية المتاحة لهذا التاجر.");return;}
+      let left=amount; const allocations=[];
+      advances.filter(x=>x.trader===trader&&x.amount>x.paid).forEach(x=>{if(left<=0)return;const part=Math.min(left,x.amount-x.paid);if(part>0){x.paid+=part;left-=part;allocations.push({advanceId:x.id,amount:part});}});
+      if(left>0.000001){allocations.forEach(a=>{const x=advances.find(v=>v.id===a.advanceId);if(x)x.paid-=a.amount;});oldAllocations.forEach(a=>{const x=advances.find(v=>v.id===a.advanceId);if(x)x.paid+=a.amount;});alert("تعذر إعادة توزيع التحصيل بأمان؛ لم يتم حفظ التعديل.");return;}
+      row.trader=trader; row.amount=amount; row.allocations=allocations; row.date=date; row.method=method; row.note=note;
+    }
+    selectedTrader=trader; render();
   });
   document.addEventListener("DOMContentLoaded", installNav);
   if(document.readyState!=="loading") installNav();
