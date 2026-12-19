@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة حركة تمويل السيارات | IS Motors</title>
+<style>
+:root{--navy:#153653;--blue:#2878d0;--teal:#16866f;--bg:#f3f6fb;--line:#e2e9f2;--muted:#68798c;--red:#b54747}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:#1d2b3d}
+header{background:linear-gradient(115deg,#102743,#1d5688);color:white;padding:24px max(18px,calc((100% - 1080px)/2))}
+header small{opacity:.8}header h1{font-size:24px;margin:8px 0}header p{margin:0;color:#d8e8f8;font-size:14px}
+main{max-width:1080px;margin:22px auto;padding:0 16px}.notice{background:#fff8e9;border:1px solid #f1d9a8;color:#76541b;border-radius:12px;padding:12px 15px;font-size:13px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:15px;padding:17px;box-shadow:0 3px 12px #18395b0a}.stat span{display:block;color:var(--muted);font-size:13px}.stat strong{display:block;font-size:22px;margin-top:8px;color:var(--navy)}
+.panel{margin-bottom:16px}.panel h2{font-size:17px;margin:0 0 14px;color:var(--navy)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}.field input,.field select,.field textarea{width:100%;border:1px solid #d9e2ee;border-radius:9px;padding:11px;background:#fff;font:inherit;color:#1d2b3d}.field textarea{min-height:42px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:9px;padding:11px 17px;background:var(--blue);color:white;font-weight:bold;font:inherit;cursor:pointer}button.secondary{background:#eaf0f7;color:var(--navy)}button.green{background:var(--teal)}button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600;background:#f8fafd}td.amount{font-weight:bold;white-space:nowrap}.empty{text-align:center;color:var(--muted);padding:20px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.summary div{background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:12px}.summary span{font-size:12px;color:var(--muted);display:block}.summary strong{display:block;margin-top:7px;color:var(--navy);font-size:18px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 30px}
+@media(max-width:680px){.stats,.summary{grid-template-columns:1fr}.grid{grid-template-columns:1fr}header h1{font-size:20px}table{min-width:600px}.tablewrap{overflow:auto}}
+</style></head>
+<body>
+<header><small>IS MOTORS · نسخة معاينة داخل الموقع الرئيسي</small><h1>حركة تمويل السيارات</h1><p>تسجيل دفعات صاحب السيارة وتسوية تحويل البنك في ملف واحد، بدون خلط عمولات التمويل.</p></header>
+<main>
+<div class="notice">هذه شاشة تجريبية مستقلة. البيانات التي تدخلها هنا محفوظة داخل جلسة الصفحة فقط، ولا تُرسل إلى قاعدة البيانات أو دفتر الخزنة أو حسابات المعرض.</div>
+<section class="stats">
+<div class="stat"><span>إجمالي الدفعات المصروفة</span><strong id="sPaid">150,000 ج.م</strong></div>
+<div class="stat"><span>التحويل البنكي الفعلي</span><strong id="sBank">لم يصل بعد</strong></div>
+<div class="stat"><span>المتبقي لصاحب السيارة</span><strong id="sRemain">250,000 ج.م</strong></div>
+</section>
+<section class="panel"><h2>1. ملف التمويل</h2>
+<div class="grid">
+<div class="field"><label>صاحب السيارة</label><input id="owner" value="محمد أحمد"></div>
+<div class="field"><label>العميل</label><input id="customer" value="أحمد"></div>
+<div class="field"><label>السيارة</label><input id="car" value="هيونداي إلنترا 2021"></div>
+<div class="field"><label>البنك / جهة التمويل</label><input id="bank" value="EG Bank"></div>
+<div class="field"><label>مبلغ التمويل المتوقع (جنيه)</label><input id="expected" type="number" min="0" value="400000"></div>
+<div class="field"><label>التاريخ المتوقع للتحويل</label><input id="expectedDate" type="date"></div>
+</div>
+</section>
+<section class="panel"><h2>2. تسجيل دفعة لصاحب السيارة</h2>
+<div class="grid">
+<div class="field"><label>تاريخ الدفعة</label><input id="payDate" type="date"></div>
+<div class="field"><label>قيمة الدفعة (جنيه)</label><input id="payAmount" type="number" min="1" placeholder="مثال: 50000"></div>
+<div class="field"><label>طريقة الصرف</label><select id="payMethod"><option>تحويل بنكي</option><option>نقدي</option><option>إنستا باي</option><option>شيك</option></select></div>
+<div class="field"><label>بيان / ملاحظة</label><input id="payNote" placeholder="مثال: دفعة مقدمة لصاحب السيارة"></div>
+</div><div class="actions"><button id="addPay">إضافة الدفعة كسجل مستقل</button></div>
+</section>
+<section class="panel"><h2>سجل الدفعات</h2><div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>القيمة</th><th>طريقة الصرف</th><th>البيان</th><th></th></tr></thead><tbody id="payments"></tbody></table></div></section>
+<section class="panel"><h2>3. تسجيل تحويل البنك عند وصوله</h2>
+<div class="grid">
+<div class="field"><label>تاريخ وصول التحويل</label><input id="bankDate" type="date"></div>
+<div class="field"><label>قيمة التحويل الفعلية (جنيه)</label><input id="bankAmount" type="number" min="1" placeholder="المبلغ الذي وصل فعلياً"></div>
+<div class="field"><label>رقم مرجعي / رقم العملية</label><input id="bankRef" placeholder="اختياري"></div>
+</div><div class="actions"><button class="green" id="saveBank">تسجيل التحويل الفعلي</button><button class="secondary" id="reset">إعادة بيانات المثال</button></div>
+</section>
+<section class="panel"><h2>ملخص التسوية</h2><div class="summary">
+<div><span>مبلغ التمويل المتوقع</span><strong id="vExpected">400,000 ج.م</strong></div>
+<div><span>إجمالي ما تم صرفه لصاحب السيارة</span><strong id="vPaid">150,000 ج.م</strong></div>
+<div><span>التحويل البنكي الفعلي</span><strong id="vBank">لم يصل بعد</strong></div>
+</div><p id="settlement" style="margin:14px 0 0;color:#526579;font-size:13px">المتبقي التقديري لصاحب السيارة: 250,000 جنيه، لحين تسجيل التحويل الفعلي.</p></section>
+<div class="notice">عمولة البنك أو شركة التمويل لا تُسجل هنا نهائياً؛ تظل في قسم عمولات التمويل المستقل الموجود بالنظام.</div>
+<footer>معاينة فقط · لا يوجد اتصال بقاعدة البيانات أو الخزنة</footer>
+</main>
+<script>
+const demo=[{date:"2026-12-20",amount:50000,method:"تحويل بنكي",note:"دفعة أولى"},{date:"2026-12-21",amount:100000,method:"نقدي",note:"دفعة ثانية"}];let payments=[...demo];let bankTransfer=null;
+const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString("en-US")+" ج.م",sum=()=>payments.reduce((a,p)=>a+Number(p.amount),0);
+function render(){const paid=sum(),expected=Number($("expected").value||0),actual=bankTransfer?bankTransfer.amount:null,remaining=(actual===null?expected:actual)-paid;
+$("payments").innerHTML=payments.length?payments.map((p,i)=>'<tr><td>'+p.date+'</td><td class="amount">'+money(p.amount)+'</td><td>'+p.method+'</td><td>'+p.note+'</td><td><button class="secondary" data-del="'+i+'">حذف</button></td></tr>').join(""):'<tr><td colspan="5" class="empty">لا توجد دفعات مسجلة</td></tr>';
+$("sPaid").textContent=money(paid);$("sBank").textContent=actual===null?"لم يصل بعد":money(actual);$("sRemain").textContent=money(remaining);
+$("vExpected").textContent=money(expected);$("vPaid").textContent=money(paid);$("vBank").textContent=actual===null?"لم يصل بعد":money(actual);
+$("settlement").textContent=(actual===null?"المتبقي التقديري قبل وصول التحويل: ":"المتبقي بعد التحويل الفعلي: ")+money(remaining)+(remaining<0?" — الدفعات المسجلة أكبر من مبلغ التحويل.":"")+(bankTransfer?" · تاريخ التحويل: "+bankTransfer.date:"");
+}
+$("addPay").onclick=()=>{const amount=Number($("payAmount").value);if(!amount||amount<1||!$("payDate").value){alert("اكتب تاريخ الدفعة وقيمتها أولاً.");return}payments.push({date:$("payDate").value,amount,method:$("payMethod").value,note:$("payNote").value||"—"});$("payAmount").value="";$("payNote").value="";render()};
+$("payments").onclick=e=>{const i=e.target.dataset.del;if(i!==undefined){payments.splice(Number(i),1);render()}};
+$("saveBank").onclick=()=>{const amount=Number($("bankAmount").value);if(!amount||amount<1||!$("bankDate").value){alert("اكتب تاريخ التحويل وقيمته الفعلية أولاً.");return}bankTransfer={date:$("bankDate").value,amount,ref:$("bankRef").value};render()};
+$("expected").oninput=render;
+$("reset").onclick=()=>{payments=[...demo];bankTransfer=null;$("bankAmount").value="";$("bankRef").value="";render()};
+$("payDate").value="2026-12-20";$("bankDate").value="2026-12-23";$("expectedDate").value="2026-12-23";render();
+</script></body></html>
