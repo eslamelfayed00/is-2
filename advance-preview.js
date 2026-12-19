@@ -24,43 +24,43 @@
     const totalLent = advances.reduce((a,x)=>a+x.amount,0);
     const totalPaid = advances.reduce((a,x)=>a+x.paid,0);
     const lendForm = mode === "lend" ? `
-      <section class="content-card section-gap"><div class="section-heading"><div><p class="eyebrow">صرف مبلغ جديد</p><h2>صرف سلفة لتاجر</h2></div></div>
-      <form id="advanceLendForm" class="form-stack">
-        <div class="form-grid two">
+      <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">صرف مبلغ جديد</p><h2>صرف سلفة لتاجر</h2></div></div>
+      <form id="advanceLendForm" class="advp-form">
+        <div class="advp-grid">
           <label>اسم التاجر<input name="trader" required maxlength="120" placeholder="اكتب اسم التاجر"></label>
           <label>قيمة السلفة بالجنيه<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" dir="ltr"></label>
           <label>تاريخ الصرف<input name="date" type="date" required value="${today()}"></label>
           <label>طريقة الصرف<select name="method"><option>نقدي</option><option>تحويل بنكي</option><option>إنستا باي</option><option>شيك</option><option>أخرى</option></select></label>
         </div>
         <label>بيان / ملاحظات<input name="note" maxlength="300" placeholder="اختياري"></label>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">تسجيل السلفة</button></div>
+        <div class="advp-actions"><button class="btn btn-primary" type="submit">تسجيل السلفة</button></div>
       </form></section>` : `
-      <section class="content-card section-gap"><div class="section-heading"><div><p class="eyebrow">تسجيل استرداد مبلغ</p><h2>تحصيل سلفة من تاجر</h2></div></div>
+      <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">تسجيل استرداد مبلغ</p><h2>تحصيل سلفة من تاجر</h2></div></div>
       ${traders.length ? `
-      <form id="advanceCollectForm" class="form-stack">
-        <div class="form-grid two">
+      <form id="advanceCollectForm" class="advp-form">
+        <div class="advp-grid">
           <label>اختيار التاجر<select name="trader" id="advanceTraderSelect" required><option value="">اختر التاجر</option>${traders.map(n=>`<option value="${esc(n)}" ${selectedTrader===n?"selected":""}>${esc(n)} — مديونية ${money(totals(n).due)}</option>`).join("")}</select></label>
           <label>المديونية الحالية<input id="advanceCurrentDue" readonly value="${selectedTrader && traders.includes(selectedTrader)?money(totals(selectedTrader).due):"اختر التاجر أولاً"}"></label>
           <label>مبلغ التحصيل بالجنيه<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" dir="ltr"></label>
           <label>تاريخ التحصيل<input name="date" type="date" required value="${today()}"></label>
           <label>طريقة التحصيل<select name="method"><option>نقدي</option><option>تحويل بنكي</option><option>إنستا باي</option><option>شيك</option><option>أخرى</option></select></label>
         </div>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">تسجيل التحصيل</button></div>
+        <div class="advp-actions"><button class="btn btn-primary" type="submit">تسجيل التحصيل</button></div>
       </form>` : '<p class="muted">لا توجد سلف مستحقة للتحصيل حاليًا.</p>'}</section>`;
-    const list = traders.length ? traders.map(n=>{const t=totals(n);return `<tr><td>${esc(n)}</td><td>${money(t.lent)}</td><td>${money(t.paid)}</td><td><strong>${money(t.due)}</strong></td></tr>`}).join("") : '<tr><td colspan="4" class="empty-state">لا توجد مديونيات مفتوحة.</td></tr>';
-    const ledger = history.length ? [...history].reverse().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.trader)}</td><td>${x.kind==="lend"?"صرف سلفة":"تحصيل سلفة"}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.note||"—")}</td></tr>`).join("") : '<tr><td colspan="6" class="empty-state">لا توجد حركات مسجلة في هذه المعاينة.</td></tr>';
+    const list = traders.length ? traders.map(n=>{const t=totals(n);return `<tr><td>${esc(n)}</td><td>${money(t.lent)}</td><td>${money(t.paid)}</td><td><strong>${money(t.due)}</strong></td></tr>`}).join("") : '<tr><td colspan="4" class="advp-empty">لا توجد مديونيات مفتوحة.</td></tr>';
+    const ledger = history.length ? [...history].reverse().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.trader)}</td><td>${x.kind==="lend"?"صرف سلفة":"تحصيل سلفة"}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.note||"—")}</td></tr>`).join("") : '<tr><td colspan="6" class="advp-empty">لا توجد حركات مسجلة في هذه المعاينة.</td></tr>';
     mainContent.innerHTML = `
-      <div class="notice notice-warning" role="note">نسخة تجريبية فقط: البيانات مؤقتة داخل الصفحة، ولا يتم حفظها في قاعدة البيانات أو التأثير على الخزنة أو أي أرصدة فعلية.</div>
-      <section class="stats-grid section-gap">
-        <article class="stat-card"><span>إجمالي السلف المصروفة</span><strong>${money(totalLent)}</strong></article>
-        <article class="stat-card"><span>إجمالي ما تم تحصيله</span><strong>${money(totalPaid)}</strong></article>
-        <article class="stat-card"><span>إجمالي المديونية المفتوحة</span><strong>${money(totalDue)}</strong></article>
+      <div class="advp-notice" role="note">نسخة تجريبية فقط: البيانات مؤقتة داخل الصفحة، ولا يتم حفظها في قاعدة البيانات أو التأثير على الخزنة أو أي أرصدة فعلية.</div>
+      <section class="advp-stats">
+        <article class="advp-stat"><span>إجمالي السلف المصروفة</span><strong>${money(totalLent)}</strong></article>
+        <article class="advp-stat"><span>إجمالي ما تم تحصيله</span><strong>${money(totalPaid)}</strong></article>
+        <article class="advp-stat"><span>إجمالي المديونية المفتوحة</span><strong>${money(totalDue)}</strong></article>
       </section>
-      <section class="content-card section-gap"><div class="section-heading"><div><p class="eyebrow">إدارة مستقلة</p><h2>سلف التجار المستحقة</h2><p class="muted">اختر نوع العملية؛ الصرف والتحصيل منفصلان تمامًا.</p></div></div>
-      <div class="tabs-row"><button type="button" class="btn ${mode==="lend"?"btn-primary":"btn-outline"}" data-advance-mode="lend">＋ صرف سلفة</button><button type="button" class="btn ${mode==="collect"?"btn-primary":"btn-outline"}" data-advance-mode="collect">↙ تحصيل سلفة</button></div></section>
+      <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">إدارة مستقلة</p><h2>سلف التجار المستحقة</h2><p class="muted">اختر نوع العملية؛ الصرف والتحصيل منفصلان تمامًا.</p></div></div>
+      <div class="advp-tabs"><button type="button" class="btn ${mode==="lend"?"btn-primary":"btn-outline"}" data-advance-mode="lend">＋ صرف سلفة</button><button type="button" class="btn ${mode==="collect"?"btn-primary":"btn-outline"}" data-advance-mode="collect">↙ تحصيل سلفة</button></div></section>
       ${lendForm}
-      <section class="content-card section-gap"><div class="section-heading"><div><p class="eyebrow">الأرصدة المفتوحة</p><h2>التجار أصحاب المديونيات</h2></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>اسم التاجر</th><th>إجمالي السلف</th><th>المسدد</th><th>المديونية الحالية</th></tr></thead><tbody>${list}</tbody></table></div></section>
-      <section class="content-card section-gap"><div class="section-heading"><div><p class="eyebrow">سجل كامل</p><h2>كشف حركة السلف</h2></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>التاريخ</th><th>التاجر</th><th>نوع الحركة</th><th>المبلغ</th><th>الطريقة</th><th>البيان</th></tr></thead><tbody>${ledger}</tbody></table></div><p class="muted">عند سداد التاجر بالكامل يختفي من قائمة المديونيات المفتوحة، وتظل حركاته محفوظة هنا للمراجعة.</p></section>`;
+      <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">الأرصدة المفتوحة</p><h2>التجار أصحاب المديونيات</h2></div></div><div class="advp-table-wrap"><table class="advp-table"><thead><tr><th>اسم التاجر</th><th>إجمالي السلف</th><th>المسدد</th><th>المديونية الحالية</th></tr></thead><tbody>${list}</tbody></table></div></section>
+      <section class="advp-card"><div class="advp-head"><div><p class="eyebrow">سجل كامل</p><h2>كشف حركة السلف</h2></div></div><div class="advp-table-wrap"><table class="advp-table"><thead><tr><th>التاريخ</th><th>التاجر</th><th>نوع الحركة</th><th>المبلغ</th><th>الطريقة</th><th>البيان</th></tr></thead><tbody>${ledger}</tbody></table></div><p class="muted">عند سداد التاجر بالكامل يختفي من قائمة المديونيات المفتوحة، وتظل حركاته محفوظة هنا للمراجعة.</p></section>`;
     const select = document.getElementById("advanceTraderSelect");
     if (select) select.addEventListener("change", () => { selectedTrader=select.value; const due=document.getElementById("advanceCurrentDue"); if(due) due.value=selectedTrader?money(totals(selectedTrader).due):"اختر التاجر أولاً"; });
   }
@@ -71,7 +71,25 @@
     const search=document.getElementById("globalSearch"); if(search) search.value="";
     render();
   }
+  function addStyles() {
+    if(document.getElementById("advancePreviewStyles")) return;
+    const style=document.createElement("style"); style.id="advancePreviewStyles";
+    style.textContent=`
+      .advp-notice{background:#fff8e8;border:1px solid #f1d9a8;color:#74531b;border-radius:14px;padding:13px 16px;margin:0 0 18px;font-size:13px}
+      .advp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+      .advp-stat,.advp-card{background:var(--card-bg,#fff);border:1px solid var(--border-color,#e4eaf1);border-radius:16px;padding:18px;box-shadow:0 5px 18px rgba(26,55,84,.045)}
+      .advp-stat span{display:block;color:var(--muted,#718096);font-size:13px}.advp-stat strong{display:block;margin-top:8px;font-size:23px;color:var(--text,#18324b)}
+      .advp-card{margin-bottom:18px}.advp-card h2{margin:0 0 8px;font-size:18px}.advp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+      .advp-tabs{display:flex;gap:10px;flex-wrap:wrap}.advp-form{display:grid;gap:14px}.advp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+      .advp-form label{display:grid;gap:6px;font-size:13px;color:var(--muted,#64748b)}.advp-form input,.advp-form select{width:100%;min-height:43px;border:1px solid var(--border-color,#d9e2ec);border-radius:10px;padding:9px 12px;background:#fff;color:#20354a;font:inherit}
+      .advp-table-wrap{overflow:auto} .advp-table{width:100%;border-collapse:collapse;min-width:570px}.advp-table th,.advp-table td{padding:12px 10px;border-bottom:1px solid var(--border-color,#e8edf3);text-align:right;font-size:13px}.advp-table th{background:#f6f9fc;color:#63758a;font-weight:700}.advp-empty{text-align:center;color:#7b8998;padding:20px}
+      .advp-actions{display:flex;justify-content:flex-start;margin-top:3px}
+      @media(max-width:700px){.advp-stats{grid-template-columns:1fr}.advp-grid{grid-template-columns:1fr}.advp-card{padding:14px}}
+    `;
+    document.head.appendChild(style);
+  }
   function installNav() {
+    addStyles();
     const nav=document.getElementById("mainNav");
     if(!nav || nav.querySelector('[data-view="advancePreview"]')) return;
     const old=nav.querySelector('[data-view="financeCommissions"]');
