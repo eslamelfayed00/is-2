@@ -144,6 +144,7 @@
       const advance=advances.find(x=>x.id===row.advanceId);
       if(!advance){alert("تعذر العثور على السلفة المرتبطة بهذه الحركة.");return;}
       if(amount<advance.paid){alert("لا يمكن تخفيض السلفة عن المبلغ الذي تم تحصيله منها بالفعل.");return;}
+      if(trader!==advance.trader && advance.paid>0){alert("لا يمكن تغيير اسم التاجر لهذه السلفة بعد تسجيل تحصيلات عليها؛ حتى لا ينفصل سجل التحصيل عن صاحبه.");return;}
       const oldTrader=advance.trader;
       advance.trader=trader; advance.amount=amount; advance.date=date; advance.method=method; advance.note=note;
       if(oldTrader!==trader) history.filter(h=>h.kind==="collect"&&(h.allocations||[]).some(a=>a.advanceId===advance.id)).forEach(h=>h.trader=trader);
