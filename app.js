@@ -50,6 +50,35 @@
   const db = window.supabase.createClient(CONFIG.url, CONFIG.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage }
   });
+
+  // Isolated trader advances: the RPC writes a dedicated cashbook source and never edits showroom records.
+  window.ISMotorsTraderAdvances = {
+    isAdmin: () => role === "admin",
+    load: async () => {
+      if (role !== "admin" || !session || !session.user) throw new Error("هذه الشاشة متاحة للإدارة فقط.");
+      const result = await db.from("trader_advance_movements").select("*")
+        .eq("user_id", session.user.id)
+        .order("movement_date", {ascending:false}).order("created_at", {ascending:false});
+      if (result.error) throw result.error;
+      return result.data || [];
+    },
+    save: async (row) => {
+      if (role !== "admin" || !session || !session.user) throw new Error("لا توجد صلاحية للحفظ.");
+      const result = await db.rpc("save_trader_advance_movement", {
+        p_id: row.id || null,
+        p_movement_type: row.movement_type,
+        p_trader_name: row.trader_name,
+        p_amount: Number(row.amount),
+        p_movement_date: row.movement_date,
+        p_payment_method: row.payment_method,
+        p_note: row.note || "",
+        p_commission_amount: Number(row.commission_amount || 0),
+        p_related_advance_id: row.related_advance_id || null
+      });
+      if (result.error) throw result.error;
+      return result.data;
+    }
+  };
   const $ = (id) => document.getElementById(id);
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const today = () => {
@@ -2243,6 +2272,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function transactionCategoryLabel(category,sourceType,direction) {
+    if(category!=="reversal"&&sourceType==="trader_advance")return direction==="outflow"?"صرف أصل سلفة تاجر":"تحصيل أصل سلفة تاجر";
+    if(category!=="reversal"&&sourceType==="trader_advance_commission")return "تحصيل عمولة سلفة تاجر";
     if(sourceType==="rental_owner_payout")return "صرف مستحق مالك سيارة تأجير";
     if(sourceType==="traffic_invoice_collection")return "تحصيل فاتورة مرورية";
     if(sourceType==="traffic_invoice_cost")return "سداد تكلفة فاتورة مرورية";
