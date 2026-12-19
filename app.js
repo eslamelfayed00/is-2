@@ -50,6 +50,33 @@
   const db = window.supabase.createClient(CONFIG.url, CONFIG.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage }
   });
+
+  // Isolated trader-advance ledger API. It never writes to the showroom cashbook.
+  window.ISMotorsTraderAdvances = {
+    isAdmin: () => role === "admin",
+    load: async () => {
+      if (role !== "admin" || !session || !session.user) throw new Error("هذه الشاشة متاحة للإدارة فقط.");
+      const result = await db.from("trader_advance_movements").select("*")
+        .eq("user_id", session.user.id)
+        .order("movement_date", {ascending:false}).order("created_at", {ascending:false});
+      if (result.error) throw result.error;
+      return result.data || [];
+    },
+    save: async (row) => {
+      if (role !== "admin" || !session || !session.user) throw new Error("لا توجد صلاحية للحفظ.");
+      const result = await db.rpc("save_trader_advance_movement", {
+        p_id: row.id || null,
+        p_movement_type: row.movement_type,
+        p_trader_name: row.trader_name,
+        p_amount: Number(row.amount),
+        p_movement_date: row.movement_date,
+        p_payment_method: row.payment_method,
+        p_note: row.note || ""
+      });
+      if (result.error) throw result.error;
+      return result.data;
+    }
+  };
   const $ = (id) => document.getElementById(id);
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const today = () => {
