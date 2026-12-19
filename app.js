@@ -77,6 +77,12 @@
       });
       if (result.error) throw result.error;
       return result.data;
+    },
+    remove: async (id) => {
+      if (role !== "admin" || !session || !session.user) throw new Error("لا توجد صلاحية للحذف.");
+      const result = await db.rpc("delete_trader_advance_movement", { p_id: id });
+      if (result.error) throw result.error;
+      return true;
     }
   };
   const $ = (id) => document.getElementById(id);
