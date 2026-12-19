@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>متابعة تمويل السيارات</title>
+<style>
+:root{--ink:#19364f;--muted:#718397;--line:#e4ebf1;--bg:#f4f8fb;--blue:#176da8;--teal:#138477;--gold:#b7791f;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+header{background:linear-gradient(120deg,#123e63,#1976a8);color:#fff;padding:24px max(18px,calc((100% - 1120px)/2))}
+header small{opacity:.82}header h1{margin:8px 0;font-size:24px}header p{margin:0;opacity:.9;font-size:14px;line-height:1.8}
+main{max-width:1120px;margin:22px auto;padding:0 16px}.notice{background:#fff8e8;border:1px solid #f2dfb8;border-radius:12px;padding:12px 15px;color:#79551c;font-size:13px;margin-bottom:16px;line-height:1.8}
+.panel,.metric{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 12px #1b42600a}.panel{padding:18px;margin-bottom:16px}.panel h2{font-size:18px;margin:0 0 6px}.sub{font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.7}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}.metric{padding:14px}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:20px;margin-top:8px}.metric em{font-style:normal;color:var(--teal);font-size:11px}
+.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}.field input,.field select{width:100%;padding:11px;border:1px solid #d8e2eb;border-radius:8px;font:inherit;background:white;color:var(--ink)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.btn{border:0;border-radius:9px;padding:10px 14px;font:inherit;cursor:pointer;background:var(--blue);color:white}.btn.secondary{background:#eaf2f8;color:var(--blue)}.btn.teal{background:var(--teal)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}th,td{padding:12px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{background:#f7fafc;color:#647789;font-weight:600}.pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#e7f5ef;color:#18734f;font-size:11px}.pill.gold{background:#fff3dd;color:#936116}
+.detail{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.detail div{background:#f7fafc;border-radius:9px;padding:11px}.detail span{display:block;color:var(--muted);font-size:11px}.detail strong{display:block;margin-top:6px;font-size:15px}
+.empty{padding:18px;color:var(--muted);text-align:center}.small{font-size:11px;color:var(--muted);line-height:1.8;margin-top:10px}
+@media(max-width:760px){header h1{font-size:20px}.metrics{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr 1fr}.detail{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.formgrid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header><small>I.S MOTORS · معاينة مبسطة</small><h1>متابعة تمويل السيارات</h1><p>ملف واحد لكل عربية: البنك يحوّل التمويل، المعرض قد يصرف جزءًا مقدمًا، وعمولة البنك تُتابع حتى التحصيل.</p></header>
+<main>
+<div class="notice">نسخة تجريبية فقط ببيانات افتراضية. التعديلات هنا لا تُحفظ في النظام الحقيقي ولا تُنشئ أي حركة خزنة.</div>
+<div class="metrics" id="metrics"></div>
+<section class="panel">
+<h2>إضافة ملف تمويل</h2><div class="sub">سجّل البيانات الأساسية مرة واحدة، وبعدها تابع التحويلات والصرف وعمولة البنك من نفس الملف.</div>
+<form id="newCase">
+<div class="formgrid">
+<div class="field"><label>اسم العميل</label><input name="customer" placeholder="مثال: أحمد" required></div>
+<div class="field"><label>السيارة</label><input name="car" placeholder="اسم السيارة" required></div>
+<div class="field"><label>البنك / شركة التمويل</label><input name="bank" placeholder="مثال: إيجي بنك" required></div>
+<div class="field"><label>قيمة التمويل المعتمد (جنيه)</label><input name="finance" type="number" min="0" step="0.01" required></div>
+<div class="field"><label>عمولة البنك المتفق عليها (جنيه)</label><input name="commission" type="number" min="0" step="0.01" placeholder="اختياري"></div>
+<div class="field"><label>ملاحظات</label><input name="notes" placeholder="اختياري"></div>
+</div><div class="actions"><button class="btn" type="submit">إضافة ملف التمويل</button></div>
+</form></section>
+<section class="panel">
+<h2>ملفات التمويل</h2><div class="sub">من نفس السطر تقدر تسجل دفعة لصاحب السيارة، أو تحصيل التمويل من البنك، أو تحصيل عمولة البنك.</div>
+<div class="tablewrap"><table><thead><tr><th>العميل / السيارة</th><th>البنك</th><th>التمويل المعتمد</th><th>تم صرفه لصاحب السيارة</th><th>تم تحصيله من البنك</th><th>عمولة البنك المحصلة</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="cases"></tbody></table></div>
+<div id="empty" class="empty" hidden>لا توجد ملفات تمويل حتى الآن.</div>
+<div class="small">المتبقي للبنك = التمويل المعتمد − ما تم تحصيله من البنك. المتبقي لصاحب السيارة = التمويل المعتمد − إجمالي ما تم صرفه له. عمولة البنك تظل مستحقًا منفصلًا ولا تدخل الخزنة إلا عند تحصيلها فعلًا.</div>
+</section>
+<section class="panel" id="selected" hidden>
+<h2 id="selectedTitle">تفاصيل الملف</h2><div class="sub">ملخص الأرصدة الحالية لهذا التمويل.</div><div class="detail" id="selectedDetails"></div>
+<div class="actions">
+<button class="btn" id="payBtn">تسجيل دفعة لصاحب السيارة</button>
+<button class="btn secondary" id="receiveBtn">تسجيل تحويل البنك</button>
+<button class="btn teal" id="feeBtn">تحصيل عمولة البنك</button>
+</div>
+<div class="small">كل زر يضيف حركة تجريبية على هذا الملف فقط. لا يوجد اتصال بالخزنة أو قاعدة البيانات.</div>
+</section>
+</main>
+<script>
+const money=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2})+' ج.م';
+let cases=[{id:1,customer:'أحمد — مثال',car:'جراند إيسروتا',bank:'إيجي بنك',finance:628600,paid:50000,received:0,commission:0,feeCollected:0,notes:'دفعة مقدمة قبل وصول التمويل'}];
+let selectedId=1;
+function remaining(c){return Math.max(0,c.finance-c.paid)}
+function render(){
+ const totalFinance=cases.reduce((s,c)=>s+c.finance,0), totalPaid=cases.reduce((s,c)=>s+c.paid,0), totalReceived=cases.reduce((s,c)=>s+c.received,0), totalFee=cases.reduce((s,c)=>s+Math.max(0,c.commission-c.feeCollected),0);
+ document.getElementById('metrics').innerHTML=[['ملفات التمويل',cases.length,'ملف'],['إجمالي التمويل',money(totalFinance),'قيمة معتمدة'],['إجمالي ما تم صرفه',money(totalPaid),'لأصحاب السيارات'],['عمولات بنك متبقية',money(totalFee),'قيد التحصيل']].map(x=>'<div class="metric"><span>'+x[0]+'</span><strong>'+x[1]+'</strong><em>'+x[2]+'</em></div>').join('');
+ document.getElementById('cases').innerHTML=cases.map(c=>'<tr><td><b>'+c.customer+'</b><br>'+c.car+'</td><td>'+c.bank+'</td><td>'+money(c.finance)+'</td><td>'+money(c.paid)+'</td><td>'+money(c.received)+'</td><td>'+money(c.feeCollected)+' / '+money(c.commission)+'</td><td><span class="pill '+(c.received>=c.finance?'':'gold')+'">'+(c.received>=c.finance?'تم تحصيل التمويل':'بانتظار التحصيل')+'</span></td><td><button class="btn secondary" onclick="selectCase('+c.id+')">فتح الملف</button></td></tr>').join('');
+ document.getElementById('empty').hidden=cases.length>0;
+ if(selectedId && cases.some(c=>c.id===selectedId)) showSelected(); else document.getElementById('selected').hidden=true;
+}
+function selectCase(id){selectedId=id;showSelected()}
+function showSelected(){
+ const c=cases.find(x=>x.id===selectedId);if(!c)return;
+ document.getElementById('selected').hidden=false;document.getElementById('selectedTitle').textContent='ملف '+c.customer+' — '+c.car;
+ document.getElementById('selectedDetails').innerHTML=[['قيمة التمويل',money(c.finance)],['المتبقي من البنك',money(Math.max(0,c.finance-c.received))],['المتبقي لصاحب السيارة',money(remaining(c))],['عمولة البنك المتفق عليها',money(c.commission)],['عمولة البنك المحصلة',money(c.feeCollected)],['عمولة البنك المتبقية',money(Math.max(0,c.commission-c.feeCollected))]].map(x=>'<div><span>'+x[0]+'</span><strong>'+x[1]+'</strong></div>').join('');
+ document.getElementById('payBtn').disabled=remaining(c)<=0;
+ document.getElementById('receiveBtn').disabled=c.received>=c.finance;
+ document.getElementById('feeBtn').disabled=c.feeCollected>=c.commission;
+}
+document.getElementById('newCase').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const finance=Number(f.get('finance'));if(finance<=0)return alert('أدخل قيمة تمويل صحيحة');const c={id:Date.now(),customer:f.get('customer').trim(),car:f.get('car').trim(),bank:f.get('bank').trim(),finance,paid:0,received:0,commission:Number(f.get('commission')||0),feeCollected:0,notes:f.get('notes')};cases.push(c);selectedId=c.id;e.target.reset();render();});
+document.getElementById('payBtn').onclick=()=>{const c=cases.find(x=>x.id===selectedId);const n=Number(prompt('اكتب مبلغ الدفعة الجديدة لصاحب السيارة:'));if(!Number.isFinite(n)||n<=0)return;if(n>remaining(c))return alert('المبلغ أكبر من المتبقي لصاحب السيارة');c.paid+=n;render()};
+document.getElementById('receiveBtn').onclick=()=>{const c=cases.find(x=>x.id===selectedId);const n=Number(prompt('اكتب مبلغ التحويل الذي وصل فعليًا من البنك:'));if(!Number.isFinite(n)||n<=0)return;if(n>c.finance-c.received)return alert('المبلغ أكبر من التمويل المتبقي للتحصيل');c.received+=n;render()};
+document.getElementById('feeBtn').onclick=()=>{const c=cases.find(x=>x.id===selectedId);if(c.commission<=0)return alert('أدخل عمولة البنك المتفق عليها في بيانات الملف أولًا');const n=Number(prompt('اكتب مبلغ عمولة البنك الذي تم تحصيله فعليًا:'));if(!Number.isFinite(n)||n<=0)return;if(n>c.commission-c.feeCollected)return alert('المبلغ أكبر من عمولة البنك المتبقية');c.feeCollected+=n;render()};
+render();
+</script></body></html>
