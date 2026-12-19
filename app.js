@@ -1611,6 +1611,8 @@ async function deleteFcCommission(id){
   const x=(state.financeCommissions||[]).find(v=>String(v.id)===String(id));
   if(!x)throw new Error("عملية عمولة التمويل غير موجودة.");
   const payments=Array.isArray(x.payments)?x.payments:[];
+  const linkedMovements=(x.bankTransfers||[]).length+(x.ownerPayments||[]).length;
+  if(linkedMovements)throw new Error("لا يمكن حذف ملف تمويل عليه تحصيلات بنك أو دفعات لصاحب السيارة؛ احتفظ بسجل الحركات واستخدم قيدًا عكسيًا موثقًا عند الحاجة.");
   const fees=(state.expenses||[]).filter(item=>String(item.financeCommissionId||"")===String(x.id));
   const related=financialTransactions.filter(tx=>tx.source_type==="finance_commission"&&String(tx.source_id||"")===String(x.id)&&tx.category==="finance_commission_collection");
   const activeRelated=related.filter(tx=>!financialTransactions.some(other=>String(other.reversal_of||"")===String(tx.id)));
