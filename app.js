@@ -2272,6 +2272,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   }
 
   function transactionCategoryLabel(category,sourceType,direction) {
+    if(category!=="reversal"&&sourceType==="trader_advance")return direction==="outflow"?"صرف أصل سلفة تاجر":"تحصيل أصل سلفة تاجر";
+    if(category!=="reversal"&&sourceType==="trader_advance_commission")return "تحصيل عمولة سلفة تاجر";
     if(sourceType==="rental_owner_payout")return "صرف مستحق مالك سيارة تأجير";
     if(sourceType==="traffic_invoice_collection")return "تحصيل فاتورة مرورية";
     if(sourceType==="traffic_invoice_cost")return "سداد تكلفة فاتورة مرورية";
