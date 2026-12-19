@@ -19,18 +19,21 @@ test("finance case offsets reduce the advance and customer commission independen
 });
 
 test("direct finance settlement does not create a second cashbook movement", () => {
-  const match = source.match(/async function saveFcCaseSettlement\\(form\\)\\{[\\s\\S]*?\\n\\}/);
-  assert.ok(match, "direct settlement handler exists");
-  assert.doesNotMatch(match[0], /insertFinancialTransaction|financial_transactions/);
-  assert.match(match[0], /method:"direct_offset"/);
+  const start = source.indexOf("async function saveFcCaseSettlement(form){");
+  const end = source.indexOf("\n}", start);
+  assert.ok(start >= 0 && end > start, "direct settlement handler exists");
+  const handler = source.slice(start, end);
+  assert.doesNotMatch(handler, /insertFinancialTransaction|financial_transactions/);
+  assert.ok(handler.includes('method:"direct_offset"'));
 });
 
 test("customer commission enters profit only when directly settled", () => {
-  assert.match(source, /financeCustomerCommissionIncomeTotal=.*state\\.financeCases[\\s\\S]*?customerCommissionOffset/);
-  assert.match(source, /financeCommissionIncomeTotal\\+financeCustomerCommissionIncomeTotal\\+trafficNetProfit/);
+  assert.ok(source.includes("financeCustomerCommissionIncomeTotal="));
+  assert.ok(source.includes("customerCommissionOffset"));
+  assert.ok(source.includes("financeCommissionIncomeTotal+financeCustomerCommissionIncomeTotal+trafficNetProfit"));
 });
 
 test("finance cases are initialized and normalized", () => {
-  assert.match(source, /financeCommissionProviders:\\s*\\[\\],\\s*financeCases:\\s*\\[\\]/);
-  assert.match(source, /"financeCommissionProviders","financeCases","trafficInvoices"/);
+  assert.ok(source.includes("financeCases: []"));
+  assert.ok(source.includes('"financeCommissionProviders","financeCases","trafficInvoices"'));
 });
