@@ -1574,7 +1574,7 @@ async function saveFcCaseForm(form){
  if(!["pending","approved","disbursed","rejected","cancelled"].includes(status))throw Error("حالة التمويل غير صحيحة.");
  if(approvedAmount<0||disbursedAmount<0||advanceAmount<0||customerCommissionAmount<0)throw Error("لا يمكن إدخال مبالغ سالبة.");
  if(status==="approved"&&approvedAmount<=0)throw Error("أدخل قيمة التمويل المعتمدة.");
- if(status==="disbursed"&&(disbursedAmount<=0||!disbursedDate))throw Error("إثبات الصرف يتطلب مبلغًا وتاريخ صرف فعلي.");
+ if(status==="disbursed"&&(approvedAmount<=0||disbursedAmount<=0||!disbursedDate))throw Error("إثبات الصرف يتطلب قيمة تمويل معتمدة ومبلغًا وتاريخ صرف فعلي.");
  if(status!=="disbursed"&&disbursedAmount>0)throw Error("لا تسجل مبلغًا محولًا إلا عند اختيار حالة تم صرف التمويل.");
  if((status==="rejected"||status==="cancelled")&&disbursedAmount>0)throw Error("لا يمكن اعتبار تمويل مصروف فعليًا مرفوضًا أو ملغيًا؛ استخدم سجل تسوية موثقة بعد الصرف.");
  if(advanceAmount>0&&!advanceDate)throw Error("حدد تاريخ دفع المبلغ المقدم.");
