@@ -91,6 +91,7 @@
           <span>اختر القسم الذي تريد إدارته</span>
         </div>
         <div class="sidebar-tools"><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="طي القائمة" aria-expanded="true" title="طي القائمة"><span aria-hidden="true">☰</span><span class="sidebar-toggle-label">طي القائمة</span></button><label class="sidebar-search-wrap"><span aria-hidden="true">⌕</span><input id="sidebarSearch" type="search" autocomplete="off" placeholder="ابحث عن قسم..." aria-label="ابحث في أقسام القائمة"></label></div>
+        <div class="sidebar-nav-frame" id="sidebarNavFrame">
         <nav id="mainNav" class="main-nav" aria-label="التنقل الرئيسي">
           <div class="nav-group"><button class="nav-group-title" type="button" aria-expanded="false">الرئيسية<span class="nav-group-chevron" aria-hidden="true">⌄</span></button><button class="nav-btn active" data-view="overview"><span class="nav-symbol" aria-hidden="true">⌂</span><span>الرئيسية</span></button></div>
           <div class="nav-group"><button class="nav-group-title" type="button" aria-expanded="false">السيارات والمعرض<span class="nav-group-chevron" aria-hidden="true">⌄</span></button>
@@ -111,7 +112,9 @@
           <div class="nav-group admin-nav-group"><button class="nav-group-title" type="button" aria-expanded="false">الإدارة والإعدادات<span class="nav-group-chevron" aria-hidden="true">⌄</span></button>
             <button class="nav-btn" data-view="management"><span class="nav-symbol" aria-hidden="true">✦</span><span>اقتراحات الإدارة</span></button><button class="nav-btn" data-view="staff"><span class="nav-symbol" aria-hidden="true">♙</span><span>الموظفون والصلاحيات</span></button><button class="nav-btn" data-view="attendance" hidden><span class="nav-symbol" aria-hidden="true">◷</span><span>الحضور والانصراف</span></button><button class="nav-btn" data-view="employeeCustomers" hidden><span class="nav-symbol" aria-hidden="true">♙</span><span>ملفات العملاء</span></button><button class="nav-btn" data-view="hr" hidden><span class="nav-symbol" aria-hidden="true">✦</span><span>إدارة الموارد البشرية</span></button><button class="nav-btn" data-view="requests"><span class="nav-symbol" aria-hidden="true">◎</span><span>طلبات الموظفين</span></button><button class="nav-btn" data-view="audit"><span class="nav-symbol" aria-hidden="true">⌕</span><span>سجل المراجعة</span></button><button class="nav-btn" data-view="trash"><span class="nav-symbol" aria-hidden="true">↶</span><span>سلة المحذوفات</span></button><button class="nav-btn" data-view="backups"><span class="nav-symbol" aria-hidden="true">▤</span><span>النسخ الاحتياطي</span></button><button class="nav-btn" data-view="settings"><span class="nav-symbol" aria-hidden="true">⚙</span><span>الإعدادات والروابط</span></button>
           </div>
-        </nav>v>
+        </nav>
+          <div class="sidebar-scroll-track" id="sidebarScrollTrack" role="scrollbar" aria-label="تحريك القائمة لأعلى ولأسفل" aria-orientation="vertical" aria-controls="mainNav" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><span class="sidebar-scroll-thumb" id="sidebarScrollThumb"></span></div>
+        </div>
         <div class="sidebar-foot">
           <span class="sidebar-foot-mark">IRF</span>
           <div><strong>ISLAM RAAFAT AL-FAYED MOTORS</strong><small>إدارة المعرض والحسابات</small></div>

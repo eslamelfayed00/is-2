@@ -1268,26 +1268,26 @@ body{background:#eef3ff;color:var(--text)}
 .workspace-main::before{font-size:clamp(23px,4.5vw,66px);letter-spacing:.04em}
 @media(max-width:720px){.brand-lockup strong{font-size:9px!important;max-width:205px}.showroom-hero .hero-brand{font-size:10px;max-width:42%}.workspace-main::before{font-size:clamp(18px,5vw,36px)}}
 
-/* Scroll only inside the sidebar navigation; keep the workspace page independent. */
-.sidebar .main-nav{
-  max-height:calc(100vh - 245px);
-  overflow-y:auto;
-  overflow-x:hidden;
-  overscroll-behavior:contain;
-  scrollbar-width:thin;
-  scrollbar-color:#6f9bd5 rgba(255,255,255,.10);
-  padding:2px 4px 2px 2px;
-  scrollbar-gutter:stable;
-}
-.sidebar .main-nav::-webkit-scrollbar{width:8px}
-.sidebar .main-nav::-webkit-scrollbar-track{background:rgba(255,255,255,.10);border-radius:99px}
-.sidebar .main-nav::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#8bbcff,#3978cf);border:2px solid #102958;border-radius:99px}
-.sidebar .main-nav::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#b4d5ff,#5594e8)}
+/* Always-visible draggable scrollbar for the sidebar navigation. */
+.sidebar-nav-frame{position:relative;display:flex;align-items:stretch;gap:5px;max-height:calc(100vh - 245px);min-height:0;overflow:hidden}
+.sidebar .main-nav{flex:1 1 auto;min-height:0;height:100%;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;padding:2px 4px 2px 2px}
+.sidebar .main-nav::-webkit-scrollbar{display:none;width:0}
+.sidebar-scroll-track{position:relative;flex:0 0 10px;width:10px;min-height:54px;margin:3px 1px;border-radius:99px;background:linear-gradient(180deg,#eaf1fb,#dce7f7);cursor:pointer;touch-action:none;user-select:none}
+.sidebar-scroll-thumb{position:absolute;top:0;left:1px;width:8px;min-height:30px;border-radius:99px;background:linear-gradient(180deg,#8bbcff,#3978cf);box-shadow:0 2px 7px rgba(34,91,166,.24);cursor:grab;touch-action:none}
+.sidebar-scroll-track:hover .sidebar-scroll-thumb{background:linear-gradient(180deg,#b4d5ff,#5594e8)}
+.sidebar-scroll-thumb:active{cursor:grabbing}
+.sidebar-scroll-track:focus-visible{outline:2px solid #3978cf;outline-offset:2px}
 @media(max-width:920px){
-  .sidebar .main-nav{max-height:min(58vh,520px)}
+  .sidebar-nav-frame{max-height:0;opacity:0;pointer-events:none;transition:max-height .22s ease,opacity .18s ease}
+  .sidebar.mobile-nav-open .sidebar-nav-frame{max-height:65vh;opacity:1;pointer-events:auto}
+  .sidebar .main-nav{max-height:none;padding:2px 4px}
+  .sidebar-scroll-track{flex-basis:9px;width:9px;margin-inline:0}
+  .sidebar-scroll-thumb{width:7px;left:1px}
 }
 @media(max-width:620px){
-  .sidebar .main-nav{max-height:55vh;padding-inline:2px}
+  .sidebar-nav-frame{max-height:0}
+  .sidebar.mobile-nav-open .sidebar-nav-frame{max-height:65vh}
+  .sidebar .main-nav{max-height:none;padding-inline:2px}
 }
 
 
