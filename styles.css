@@ -1765,34 +1765,29 @@ body{background:#eef3ff;color:var(--text)}
 }
 
 
-/* Match the sidebar heading badge to the approved IRF MOTORS lettermark. */
+/* Clean two-line IRF MOTORS mark in the sidebar heading. */
 .sidebar-heading::before{
-  content:"IRF\\A MOTORS"!important;
+  content:"IRF\A MOTORS"!important;
   white-space:pre!important;
-  width:56px!important;
-  height:48px!important;
+  width:62px!important;
+  height:52px!important;
+  margin:0!important;
   border:0!important;
   border-radius:0!important;
-  background:transparent!important;
+  background:linear-gradient(154deg,transparent 47%,#b9873b 48%,#e4c27f 51%,transparent 53%) 78% 48%/30px 3px no-repeat!important;
   box-shadow:none!important;
-  color:#c99a4b!important;
+  color:#b9873b!important;
   font-family:Arial,sans-serif!important;
-  font-size:22px!important;
+  font-size:17px!important;
   font-style:italic!important;
   font-weight:1000!important;
-  letter-spacing:-1.8px!important;
-  line-height:1.05!important;
+  letter-spacing:-.7px!important;
+  line-height:1.18!important;
   text-align:center!important;
-  text-shadow:1px 0 #fff0c4,-1px 0 #9c6d25,0 3px 8px rgba(0,0,0,.12)!important;
+  text-shadow:0 1px #fff4d8,0 2px 4px rgba(24,52,91,.12)!important;
   position:relative!important;
   align-content:center!important;
 }
-.sidebar-heading::before{
-  background-image:linear-gradient(150deg,transparent 47%,#b9873b 48%,#e4c27f 52%,transparent 53%)!important;
-  background-size:28px 3px!important;
-  background-repeat:no-repeat!important;
-  background-position:75% 55%!important;
-}
 @media(max-width:920px){
-  .sidebar-heading::before{width:52px!important;height:45px!important;font-size:20px!important}
+  .sidebar-heading::before{width:58px!important;height:49px!important;font-size:16px!important}
 }
