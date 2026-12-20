@@ -5468,6 +5468,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   };
   const filterSidebar=()=>{
     const term=String(sidebarSearch.value||"").trim().toLocaleLowerCase("ar");
+    const homeItem=sidebar.querySelector(".nav-home-item");
+    if(homeItem)homeItem.classList.toggle("nav-search-hidden",Boolean(term)&&!homeItem.textContent.toLocaleLowerCase("ar").includes(term));
     if(!term){
       sidebar.querySelectorAll(".nav-group").forEach(group=>{
         const containsCurrent=Array.from(group.querySelectorAll(".nav-btn[data-view]")).some(btn=>btn.dataset.view===currentView);

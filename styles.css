@@ -1536,13 +1536,13 @@ body{background:#eef3ff;color:var(--text)}
   background:#e7f0ff;
   color:#1768c9;
 }
-.sidebar .nav-group:nth-child(1)>.nav-group-title::before{content:"⌂";background:#e4efff;color:#1768c9}
-.sidebar .nav-group:nth-child(2)>.nav-group-title::before{content:"🚘";background:#e4efff;color:#1768c9}
-.sidebar .nav-group:nth-child(3)>.nav-group-title::before{content:"▦";background:#dcf8ef;color:#0a9b70}
-.sidebar .nav-group:nth-child(4)>.nav-group-title::before{content:"♧";background:#eee8ff;color:#7651d5}
-.sidebar .nav-group:nth-child(5)>.nav-group-title::before{content:"🚗";background:#ddf8f4;color:#079b91}
-.sidebar .nav-group:nth-child(6)>.nav-group-title::before{content:"↗";background:#ffe9ef;color:#df5277}
-.sidebar .nav-group:nth-child(7)>.nav-group-title::before{content:"⚙";background:#fff0df;color:#df8121}
+.sidebar .nav-group:nth-of-type(1)>.nav-group-title::before{content:"⌂";background:#e4efff;color:#1768c9}
+.sidebar .nav-group:nth-of-type(2)>.nav-group-title::before{content:"🚘";background:#e4efff;color:#1768c9}
+.sidebar .nav-group:nth-of-type(3)>.nav-group-title::before{content:"▦";background:#dcf8ef;color:#0a9b70}
+.sidebar .nav-group:nth-of-type(4)>.nav-group-title::before{content:"♧";background:#eee8ff;color:#7651d5}
+.sidebar .nav-group:nth-of-type(5)>.nav-group-title::before{content:"🚗";background:#ddf8f4;color:#079b91}
+.sidebar .nav-group:nth-of-type(6)>.nav-group-title::before{content:"↗";background:#ffe9ef;color:#df5277}
+.sidebar .nav-group:nth-of-type(7)>.nav-group-title::before{content:"⚙";background:#fff0df;color:#df8121}
 .sidebar .nav-btn{
   min-height:39px!important;
   padding:6px 9px!important;
@@ -1567,11 +1567,11 @@ body{background:#eef3ff;color:var(--text)}
   color:#246ac0!important;
   font-size:14px!important;
 }
-.sidebar .nav-group:nth-child(3) .nav-symbol{background:#e2f8ef!important;color:#07986c!important;border-color:#c8f0df!important}
-.sidebar .nav-group:nth-child(4) .nav-symbol{background:#f0eaff!important;color:#7956d5!important;border-color:#e2d8ff!important}
-.sidebar .nav-group:nth-child(5) .nav-symbol{background:#e0f8f5!important;color:#07998d!important;border-color:#c8f0eb!important}
-.sidebar .nav-group:nth-child(6) .nav-symbol{background:#ffe9ef!important;color:#d94f75!important;border-color:#f9d5e0!important}
-.sidebar .nav-group:nth-child(7) .nav-symbol{background:#fff0e1!important;color:#d97a1d!important;border-color:#f7dfc5!important}
+.sidebar .nav-group:nth-of-type(3) .nav-symbol{background:#e2f8ef!important;color:#07986c!important;border-color:#c8f0df!important}
+.sidebar .nav-group:nth-of-type(4) .nav-symbol{background:#f0eaff!important;color:#7956d5!important;border-color:#e2d8ff!important}
+.sidebar .nav-group:nth-of-type(5) .nav-symbol{background:#e0f8f5!important;color:#07998d!important;border-color:#c8f0eb!important}
+.sidebar .nav-group:nth-of-type(6) .nav-symbol{background:#ffe9ef!important;color:#d94f75!important;border-color:#f9d5e0!important}
+.sidebar .nav-group:nth-of-type(7) .nav-symbol{background:#fff0e1!important;color:#d97a1d!important;border-color:#f7dfc5!important}
 .sidebar .nav-btn.active .nav-symbol{background:rgba(255,255,255,.18)!important;color:#fff!important;border-color:rgba(255,255,255,.2)!important}
 .sidebar .admin-nav-group{background:#fffaf1!important;border-color:#f2dfbd!important}
 .sidebar .admin-nav-group .nav-group-title{background:#fffdf8!important;color:#815d25!important;border-color:#f0e2c9!important}
@@ -1619,3 +1619,10 @@ body{background:#eef3ff;color:var(--text)}
   .sidebar .nav-group-title{min-height:43px!important}
   .sidebar .nav-btn{min-height:40px!important}
 }
+
+/* Standalone home destination, separate from expandable navigation groups. */
+.sidebar .nav-home-item{margin:2px 3px 7px!important;width:calc(100% - 6px)!important;min-height:45px!important;border:1px solid #cfe0f7!important;border-radius:12px!important;background:linear-gradient(110deg,#eaf3ff,#f5f9ff)!important;color:#1b579e!important;box-shadow:0 3px 9px rgba(25,62,112,.045)!important}
+.sidebar .nav-home-item:hover{background:#e2efff!important;border-color:#bcd3f3!important}
+.sidebar .nav-home-item.active{background:linear-gradient(110deg,#176bd2,#0c54b5)!important;color:#fff!important;border-color:#176bd2!important;box-shadow:0 5px 13px rgba(20,91,187,.20)!important}
+.sidebar .nav-home-item.active .nav-symbol{background:rgba(255,255,255,.18)!important;color:#fff!important;border-color:rgba(255,255,255,.2)!important}
+.app-shell.nav-collapsed .sidebar .nav-home-item{justify-content:center!important;padding:5px!important}
