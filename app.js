@@ -4184,7 +4184,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     if (role === "employee_manager" && !(["staff","requests","hr"].includes(currentView) || (isDesignatedEmployeeAccount() && ["attendance","employeeCustomers"].includes(currentView)))) currentView = "staff";
     if (role === "expense_reviewer" && currentView!=="requests") currentView="requests";
     const host = $("mainContent");
-    if (currentView === "overview") host.innerHTML = renderOverview();
+    if (currentView === "traderAdvances") { /* Trader advances renders its own workspace; preserve it during app-wide refreshes. */ }
+    else if (currentView === "overview") host.innerHTML = renderOverview();
     else if (currentView === "cars") host.innerHTML = renderCarsManagement();
     else if (currentView === "rentals") host.innerHTML = renderRentals();
     else if (currentView === "rentalOwners") host.innerHTML = renderRentalOwners();
@@ -4214,7 +4215,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if (currentView === "receivables") host.innerHTML = renderReceivables();
     else if (currentView === "requests") host.innerHTML = renderRequests();
     else if (currentView === "settings") host.innerHTML = renderSettings();
-    $("pageTitle").textContent = role==="expense_reviewer" ? (expenseReviewerTab==="advances"?"سلف الموظفين":(expenseReviewerTab==="monthlyClosing"?"التقفيل الشهري للعهدة":"المصروفات والعهدة")) : (titles[currentView] || "الرئيسية");
+    $("pageTitle").textContent = currentView==="traderAdvances" ? "سلف التجار المستحقة" : (role==="expense_reviewer" ? (expenseReviewerTab==="advances"?"سلف الموظفين":(expenseReviewerTab==="monthlyClosing"?"التقفيل الشهري للعهدة":"المصروفات والعهدة")) : (titles[currentView] || "الرئيسية"));
     if(currentView==="management") renderAiConversation();
     translateDOM(document);
     document.querySelectorAll(".language-select").forEach(select=>{select.value=uiLanguage;});
