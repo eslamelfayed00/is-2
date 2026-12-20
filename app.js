@@ -5411,14 +5411,15 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   const updateSidebarScrollbar=()=>{
     if(!navFrame||!scrollTrack||!scrollThumb)return;
     const trackHeight=scrollTrack.clientHeight,viewHeight=mainNav.clientHeight,totalHeight=mainNav.scrollHeight;
-    if(!trackHeight||!viewHeight||totalHeight<=viewHeight+1){scrollTrack.hidden=true;return;}
+    if(!trackHeight||!viewHeight)return;
     scrollTrack.hidden=false;
-    const thumbHeight=Math.max(30,Math.min(trackHeight,trackHeight*viewHeight/totalHeight));
-    const maxThumbTop=Math.max(0,trackHeight-thumbHeight),maxScroll=totalHeight-viewHeight;
-    const top=maxScroll?maxThumbTop*mainNav.scrollTop/maxScroll:0;
+    const maxScroll=Math.max(0,totalHeight-viewHeight);
+    const thumbHeight=maxScroll>1?Math.max(30,Math.min(trackHeight,trackHeight*viewHeight/totalHeight)):trackHeight;
+    const maxThumbTop=Math.max(0,trackHeight-thumbHeight);
+    const top=maxScroll>1?maxThumbTop*mainNav.scrollTop/maxScroll:0;
     scrollThumb.style.height=thumbHeight+"px";
     scrollThumb.style.transform="translateY("+top+"px)";
-    scrollTrack.setAttribute("aria-valuenow",String(Math.round(100*(mainNav.scrollTop/maxScroll))));
+    scrollTrack.setAttribute("aria-valuenow",String(maxScroll>1?Math.round(100*(mainNav.scrollTop/maxScroll)):0));
   };
   const scrollFromTrackPointer=event=>{
     const rect=scrollTrack.getBoundingClientRect(),trackHeight=scrollTrack.clientHeight;
