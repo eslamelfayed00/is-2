@@ -1388,13 +1388,23 @@
     // cash reconciliation supersedes it. Ledger movements already include
     // purchases, collections, and expenses, so do not adjust them twice.
     const purchasePayables=purchasePayablesSummary();
+    // Traffic-invoice cash movements are already included in the cash/bank ledger.
+    // Replace their net cash impact with realized profit only: customer receipts
+    // recover invoice cost first, while supplier cost payments remain real outflows.
+    const trafficInvoiceCashNet=transactions.filter(tx=>
+      ["traffic_invoice_collection","traffic_invoice_cost"].includes(String(tx.source_type||""))&&
+      ["cash","bank_transfer"].includes(String(tx.payment_method||""))
+    ).reduce((sum,tx)=>sum+(tx.direction==="inflow"?amount(tx.amount):-amount(tx.amount)),0);
+    const trafficRealizedProfit=(state.trafficInvoices||[]).reduce((sum,invoice)=>
+      sum+trafficInvoiceRealizedProfit(invoice),0);
+    const trafficLiquidityAdjustment=trafficRealizedProfit-trafficInvoiceCashNet;
     // Keep unpaid vehicle-purchase obligations as a separate dashboard figure.
     // They do not reduce the cash/bank balance or the purchasing-liquidity figure here.
     const availableForPurchase=cash.balance+bankTransfers+capitalIncreaseLiquidity-
-      partnerFundsStillLiquid;
+      partnerFundsStillLiquid+trafficLiquidityAdjustment;
     return {cash:cash.balance,bankTransfers,checks,capitalIncreaseLiquidity,partnerAvailable,
       recordedLiquidity:cash.balance+bankTransfers+capitalIncreaseLiquidity,
-      availableForPurchase,purchasePayables,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
+      availableForPurchase,trafficRealizedProfit,trafficLiquidityAdjustment,purchasePayables,soldCarCapitalReturned,capitalIncreaseLedgerNet,recordedInventoryPurchases,
       partnerCommitted,partnerPaidFromLedger,partnerFundsStillLiquid,
       openingCarPurchasesNotInLedger:cash.openingCarPurchasesNotInLedger,
       hasCashReconciliation:cash.hasReconciliation,cashReconciliationDate:cash.latestDate};
