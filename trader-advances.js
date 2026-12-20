@@ -15,7 +15,8 @@ function commissionPaid(id){return commissionCollections().filter(x=>String(x.re
 function principalDue(x){return Math.max(0,Number(x.amount||0)-principalPaid(x.id));}
 function commissionDue(x){return Math.max(0,Number(x.commission_amount||0)-commissionPaid(x.id));}
 function dueFor(name){return disbursements().filter(x=>x.trader_name===name).reduce((s,x)=>s+principalDue(x),0);}
-const cars=()=>API()&&typeof API().cars==="function"?API().cars():[];
+function loanCarId(name){return "loan-car:"+String(name||"").trim().toLocaleLowerCase("ar").replace(/\\s+/g," ");}
+function cars(){return [...new Map(disbursements().filter(x=>x.car_name).map(x=>[String(x.car_id||loanCarId(x.car_name)),{id:String(x.car_id||loanCarId(x.car_name)),name:String(x.car_name)}])).values()];}
 function carLoans(){
  const map=new Map();
  disbursements().forEach(x=>{
@@ -43,8 +44,8 @@ function styles(){
 }
 function formMarkup(){
  if(mode==="disbursement"){
-  const carOpts=cars().map(c=>{const loan=carLoans().find(x=>String(x.car_id||"")===String(c.id));const extra=loan?" — سلفة قائمة: "+money(loan.total)+"، متبقي "+money(loan.due):"";return '<option value="'+esc(c.id)+'" data-car-name="'+esc(c.name)+'">'+esc(c.name)+extra+'</option>';}).join("");
-  return cars().length?'<form id="traderAdvanceForm" class="tadv-form"><div class="tadv-grid"><label>اسم التاجر<input name="trader_name" maxlength="120" required placeholder="اكتب اسم التاجر"></label><label>العربية المرتبطة بالسلفة<select name="car_id" required><option value="">اختر العربية</option>'+carOpts+'</select></label><label>أصل الدفعة الجديدة بالجنيه<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" dir="ltr"></label><label>عمولة الدفعة بالجنيه<input name="commission_amount" type="number" min="0" step="0.01" value="0" placeholder="0.00" dir="ltr"></label><label>تاريخ الصرف<input name="movement_date" type="date" required value="'+today()+'"></label><label>طريقة الصرف<select name="payment_method">'+methodOptions()+'</select></label></div><label>بيان / ملاحظات<input name="note" maxlength="500" placeholder="اختياري"></label><p class="tadv-subtitle">لو العربية عليها سلفة سابقة، الدفعة الجديدة تضاف إلى إجمالي سلفة نفس العربية. كل دفعة تظل محفوظة بتاريخها، والتحصيل يكون على إجمالي مديونية العربية.</p><button class="btn btn-primary" type="submit">إضافة دفعة للسلفة</button></form>':'<p class="muted">لا توجد سيارات مسجلة لاختيارها. أضف السيارة أولًا من قسم السيارات.</p>';
+  const carOpts=cars().map(c=>{const loan=carLoans().find(x=>String(x.car_id||"")===String(c.id));const extra=loan?" — إجمالي السلفة: "+money(loan.total)+"، متبقي "+money(loan.due):"";return '<option value="'+esc(c.name)+'">'+esc(c.name)+extra+'</option>';}).join("");
+  return '<form id="traderAdvanceForm" class="tadv-form"><div class="tadv-grid"><label>اسم التاجر<input name="trader_name" maxlength="120" required placeholder="اكتب اسم التاجر"></label><label>العربية المرتبطة بالسلفة<input name="car_name" list="traderAdvanceCars" maxlength="160" required placeholder="اختر عربية سابقة أو اكتب اسم عربية جديدة"><datalist id="traderAdvanceCars">'+carOpts+'</datalist></label><label>أصل الدفعة الجديدة بالجنيه<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00" dir="ltr"></label><label>عمولة الدفعة بالجنيه<input name="commission_amount" type="number" min="0" step="0.01" value="0" placeholder="0.00" dir="ltr"></label><label>تاريخ الصرف<input name="movement_date" type="date" required value="'+today()+'"></label><label>طريقة الصرف<select name="payment_method">'+methodOptions()+'</select></label></div><label>بيان / ملاحظات<input name="note" maxlength="500" placeholder="اختياري"></label><p class="tadv-subtitle">لو العربية عليها سلفة سابقة، الدفعة الجديدة تضاف إلى إجمالي سلفة نفس العربية. كل دفعة تظل محفوظة بتاريخها، والتحصيل يكون على إجمالي مديونية العربية.</p><button class="btn btn-primary" type="submit">إضافة دفعة للسلفة</button></form>';
  }
  if(mode==="collection"){
   const loans=carLoans().filter(x=>x.due>.009),opts=loans.map(x=>'<option value="'+esc(x.key)+'">'+esc(x.trader_name)+' — '+esc(x.car_name)+' — متبقي '+money(x.due)+'</option>').join("");
@@ -136,9 +137,8 @@ document.addEventListener("submit",async event=>{
  if(mode==="disbursement"){
   payload.trader_name=String(data.get("trader_name")||"").trim();
   payload.commission_amount=Number(data.get("commission_amount")||0);
-  payload.car_id=String(data.get("car_id")||"");
-  const selectedCar=cars().find(c=>String(c.id)===payload.car_id);
-  payload.car_name=selectedCar?selectedCar.name:"";
+  payload.car_name=String(data.get("car_name")||"").trim().replace(/\\s+/g," ");
+  payload.car_id=payload.car_name?loanCarId(payload.car_name):"";
  }else if(mode==="collection"){
   const loan=carLoans().find(x=>x.key===String(data.get("loan_key")||""));
   payload.trader_name=loan?loan.trader_name:"";
