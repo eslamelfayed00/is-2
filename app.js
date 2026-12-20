@@ -5389,6 +5389,48 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     $("globalSearch").value="";
     render();
   });
+  const sidebar=$("mainNav").closest(".sidebar"),appShell=$("appShell"),sidebarToggle=$("sidebarToggle"),sidebarSearch=$("sidebarSearch");
+  const applySidebarState=()=>{
+    let savedCollapsed=false;try{savedCollapsed=localStorage.getItem("isMotorsNavCollapsed")==="1";}catch(_){}
+    const collapsed=window.matchMedia("(min-width: 921px)").matches&&savedCollapsed;
+    appShell.classList.toggle("nav-collapsed",collapsed);
+    sidebarToggle.setAttribute("aria-expanded",String(!collapsed));
+    sidebarToggle.setAttribute("aria-label",collapsed?"فتح القائمة":"طي القائمة");
+    sidebarToggle.title=collapsed?"فتح القائمة":"طي القائمة";
+  };
+  const filterSidebar=()=>{
+    const term=String(sidebarSearch.value||"").trim().toLocaleLowerCase("ar");
+    sidebar.querySelectorAll(".nav-group").forEach(group=>{
+      let visible=0;
+      group.querySelectorAll(".nav-btn[data-view]").forEach(btn=>{
+        const match=!term||btn.textContent.toLocaleLowerCase("ar").includes(term);
+        btn.classList.toggle("nav-search-hidden",!match);
+        if(match&&!btn.hidden)visible++;
+      });
+      group.classList.toggle("nav-search-empty",visible===0);
+    });
+  };
+  applySidebarState();
+  sidebarToggle.addEventListener("click",()=>{
+    if(window.matchMedia("(max-width: 920px)").matches){
+      const open=sidebar.classList.toggle("mobile-nav-open");
+      sidebarToggle.setAttribute("aria-expanded",String(open));
+      sidebarToggle.setAttribute("aria-label",open?"إغلاق القائمة":"فتح القائمة");
+    }else{
+      const collapsed=!appShell.classList.contains("nav-collapsed");
+      try{localStorage.setItem("isMotorsNavCollapsed",collapsed?"1":"0");}catch(_){}
+      applySidebarState();
+    }
+  });
+  sidebarSearch.addEventListener("input",filterSidebar);
+  window.addEventListener("resize",applySidebarState);
+  $("mainNav").addEventListener("click",event=>{
+    if(event.target.closest("[data-view]")&&window.matchMedia("(max-width: 920px)").matches){
+      sidebar.classList.remove("mobile-nav-open");
+      sidebarToggle.setAttribute("aria-expanded","false");
+    }
+  });
+  filterSidebar();
   $("mainContent").addEventListener("input",event=>{if(event.target&&event.target.closest("#fcForm")){if(event.target.name==="dueDate")event.target.dataset.touched="1";updateFcForm();}});
   $("mainContent").addEventListener("change",event=>{if(event.target&&event.target.closest("#fcForm")){if(["source","commissionMode","cycle"].includes(event.target.name))updateFcForm();if(["disbursedDate","cycle","days"].includes(event.target.name)){const f=$("fcForm").elements;f.dueDate.dataset.touched="";f.dueDate.value=fcDue(f.disbursedDate.value||today(),f.cycle.value,num(f.days.value));}}});
   $("mainContent").addEventListener("submit",async event=>{if(event.target&&event.target.id==="fcForm"){event.preventDefault();const b=event.target.querySelector('button[type="submit"]');if(b)b.disabled=true;try{await saveFcForm(event.target);}catch(e){const box=$("fcError");if(box)box.textContent=e.message||"تعذر حفظ العملية.";}finally{if(b)b.disabled=false;}}if(event.target&&event.target.id==="fcCollectForm"){event.preventDefault();const form=event.target,b=form.querySelector('button[type="submit"]');if(b)b.disabled=true;try{await fcCollect(form);}catch(e){const box=$("fcCollectError");if(box)box.textContent=e.message||"تعذر تسجيل التحصيل.";}finally{if(b)b.disabled=false;}}});

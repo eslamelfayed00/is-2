@@ -90,56 +90,28 @@
           <strong>القائمة الرئيسية</strong>
           <span>اختر القسم الذي تريد إدارته</span>
         </div>
+        <div class="sidebar-tools"><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="طي القائمة" aria-expanded="true" title="طي القائمة"><span aria-hidden="true">☰</span><span class="sidebar-toggle-label">طي القائمة</span></button><label class="sidebar-search-wrap"><span aria-hidden="true">⌕</span><input id="sidebarSearch" type="search" autocomplete="off" placeholder="ابحث عن قسم..." aria-label="ابحث في أقسام القائمة"></label></div>
         <nav id="mainNav" class="main-nav" aria-label="التنقل الرئيسي">
-          <div class="nav-group">
-            <span class="nav-group-title">نظرة عامة</span>
-            <button class="nav-btn active" data-view="overview"><span class="nav-symbol" aria-hidden="true">⌂</span><span>الرئيسية</span></button>
+          <div class="nav-group"><span class="nav-group-title">الرئيسية</span><button class="nav-btn active" data-view="overview"><span class="nav-symbol" aria-hidden="true">⌂</span><span>الرئيسية</span></button></div>
+          <div class="nav-group"><span class="nav-group-title">السيارات والمعرض</span>
+            <button class="nav-btn" data-view="cars"><span class="nav-symbol" aria-hidden="true">▣</span><span>السيارات</span></button><button class="nav-btn" data-view="expenses"><span class="nav-symbol" aria-hidden="true">↗</span><span>المصروفات</span></button><button class="nav-btn" data-view="trafficInvoices"><span class="nav-symbol" aria-hidden="true">▤</span><span>الفواتير المرورية</span></button><button class="nav-btn" data-view="receivables"><span class="nav-symbol" aria-hidden="true">◷</span><span>المبالغ المتبقية</span></button>
           </div>
-          <div class="nav-group">
-            <span class="nav-group-title">إدارة المعرض</span>
-            <button class="nav-btn" data-view="cars"><span class="nav-symbol" aria-hidden="true">▣</span><span>السيارات</span></button>
-            <button class="nav-btn" data-view="rentals"><span class="nav-symbol" aria-hidden="true">↗</span><span>تأجير السيارات</span></button>
-            <button class="nav-btn" data-view="rentalOwners"><span class="nav-symbol" aria-hidden="true">ج.م</span><span>مستحقات ملاك سيارات التأجير</span></button>
-            <button class="nav-btn" data-view="expenses"><span class="nav-symbol" aria-hidden="true">↗</span><span>المصروفات</span></button>
-            <button class="nav-btn" data-view="trafficInvoices"><span class="nav-symbol" aria-hidden="true">▤</span><span>الفواتير المرورية</span></button>
-            <button class="nav-btn" data-view="receivables"><span class="nav-symbol" aria-hidden="true">◷</span><span>المبالغ المتبقية</span></button>
+          <div class="nav-group"><span class="nav-group-title">الحسابات والخزينة</span>
+            <button class="nav-btn" data-view="capital"><span class="nav-symbol" aria-hidden="true">＋</span><span>رأس المال والخزينة</span></button><button class="nav-btn" data-view="cashbook"><span class="nav-symbol" aria-hidden="true">⇄</span><span>دفتر الحركة والخزينة</span></button><button class="nav-btn" data-view="debts"><span class="nav-symbol" aria-hidden="true">≋</span><span>الذمم والأقساط</span></button><button class="nav-btn" data-view="debtSettlements"><span class="nav-symbol" aria-hidden="true">⇄</span><span>تحصيل وسداد الذمم</span></button><button class="nav-btn" data-view="partners"><span class="nav-symbol" aria-hidden="true">⇄</span><span>حركة الشركاء</span></button>
           </div>
-          <div class="nav-group">
-            <span class="nav-group-title">الحسابات والشركاء</span>
-            <button class="nav-btn" data-view="debts"><span class="nav-symbol" aria-hidden="true">≋</span><span>الذمم والأقساط</span></button>
-            <button class="nav-btn" data-view="debtSettlements"><span class="nav-symbol" aria-hidden="true">⇄</span><span>تحصيل وسداد الذمم</span></button>
-            <button class="nav-btn" data-view="capital"><span class="nav-symbol" aria-hidden="true">＋</span><span>رأس المال والخزينة</span></button>
-            <button class="nav-btn" data-view="partners"><span class="nav-symbol" aria-hidden="true">⇄</span><span>حركة الشركاء</span></button>
+          <div class="nav-group"><span class="nav-group-title">العملاء والتجار والتمويل</span>
+            <button class="nav-btn" data-view="customers"><span class="nav-symbol" aria-hidden="true">♙</span><span>حسابات العملاء</span></button><button class="nav-btn" data-view="traderAdvances"><span class="nav-symbol" aria-hidden="true">ج.م</span><span>سلف التجار المستحقة</span></button><button class="nav-btn" data-view="financeCommissions"><span class="nav-symbol" aria-hidden="true">٪</span><span>عمولات التمويل</span></button>
           </div>
-          <div class="nav-group">
-            <span class="nav-group-title">التشغيل والرقابة</span>
-            <button class="nav-btn" data-view="cashbook"><span class="nav-symbol" aria-hidden="true">⇄</span><span>دفتر الحركة والخزينة</span></button>
-            <button class="nav-btn" data-view="financeCommissions"><span class="nav-symbol" aria-hidden="true">٪</span><span>عمولات التمويل</span></button>
-            <button class="nav-btn" data-view="inventory"><span class="nav-symbol" aria-hidden="true">▣</span><span>مركز الأرباح وربحية السيارات</span></button>
-            <button class="nav-btn" data-view="customers"><span class="nav-symbol" aria-hidden="true">♙</span><span>حسابات العملاء</span></button>
-            <button class="nav-btn" data-view="reminders"><span class="nav-symbol" aria-hidden="true">◷</span><span>التنبيهات والاستحقاقات</span></button>
-            <button class="nav-btn" data-view="backups"><span class="nav-symbol" aria-hidden="true">▤</span><span>النسخ الاحتياطي</span></button>
+          <div class="nav-group"><span class="nav-group-title">إدارة الإيجار</span>
+            <button class="nav-btn" data-view="rentals"><span class="nav-symbol" aria-hidden="true">↗</span><span>تأجير السيارات</span></button><button class="nav-btn" data-view="rentalOwners"><span class="nav-symbol" aria-hidden="true">ج.م</span><span>مستحقات ملاك سيارات التأجير</span></button>
           </div>
-          <div class="nav-group admin-nav-group">
-            <span class="nav-group-title">لوحة الإدارة</span>
-            <button class="nav-btn" data-view="management"><span class="nav-symbol" aria-hidden="true">✦</span><span>اقتراحات الإدارة</span></button>
-            <button class="nav-btn" data-view="staff"><span class="nav-symbol" aria-hidden="true">♙</span><span>الموظفون والصلاحيات</span></button>
-            <button class="nav-btn" data-view="attendance" hidden><span class="nav-symbol" aria-hidden="true">◷</span><span>الحضور والانصراف</span></button>
-            <button class="nav-btn" data-view="employeeCustomers" hidden><span class="nav-symbol" aria-hidden="true">♙</span><span>ملفات العملاء</span></button>
-            <button class="nav-btn" data-view="hr" hidden><span class="nav-symbol" aria-hidden="true">✦</span><span>إدارة الموارد البشرية</span></button>
-            <button class="nav-btn" data-view="audit"><span class="nav-symbol" aria-hidden="true">⌕</span><span>سجل المراجعة</span></button>
-            <button class="nav-btn" data-view="trash"><span class="nav-symbol" aria-hidden="true">↶</span><span>سلة المحذوفات</span></button>
-            <button class="nav-btn" data-view="backups"><span class="nav-symbol" aria-hidden="true">▤</span><span>النسخ الاحتياطي</span></button>
+          <div class="nav-group"><span class="nav-group-title">التقارير والأرباح</span>
+            <button class="nav-btn" data-view="inventory"><span class="nav-symbol" aria-hidden="true">▣</span><span>مركز الأرباح وربحية السيارات</span></button><button class="nav-btn" data-view="reports"><span class="nav-symbol" aria-hidden="true">▤</span><span>التقارير</span></button><button class="nav-btn" data-view="monthlyClosing"><span class="nav-symbol" aria-hidden="true">▦</span><span>التقفيل الشهري</span></button><button class="nav-btn" data-view="yearlyClosing"><span class="nav-symbol" aria-hidden="true">▤</span><span>التقفيل السنوي</span></button><button class="nav-btn" data-view="reminders"><span class="nav-symbol" aria-hidden="true">◷</span><span>التنبيهات والاستحقاقات</span></button>
           </div>
-          <div class="nav-group">
-            <span class="nav-group-title">التقارير والنظام</span>
-            <button class="nav-btn" data-view="reports"><span class="nav-symbol" aria-hidden="true">▤</span><span>التقارير</span></button>
-            <button class="nav-btn" data-view="monthlyClosing"><span class="nav-symbol" aria-hidden="true">▦</span><span>التقفيل الشهري</span></button>
-            <button class="nav-btn" data-view="yearlyClosing"><span class="nav-symbol" aria-hidden="true">▤</span><span>التقفيل السنوي</span></button>
-            <button class="nav-btn" data-view="requests"><span class="nav-symbol" aria-hidden="true">◎</span><span>طلبات الموظفين</span></button>
-            <button class="nav-btn" data-view="settings"><span class="nav-symbol" aria-hidden="true">⚙</span><span>الإعدادات والروابط</span></button>
+          <div class="nav-group admin-nav-group"><span class="nav-group-title">الإدارة والإعدادات</span>
+            <button class="nav-btn" data-view="management"><span class="nav-symbol" aria-hidden="true">✦</span><span>اقتراحات الإدارة</span></button><button class="nav-btn" data-view="staff"><span class="nav-symbol" aria-hidden="true">♙</span><span>الموظفون والصلاحيات</span></button><button class="nav-btn" data-view="attendance" hidden><span class="nav-symbol" aria-hidden="true">◷</span><span>الحضور والانصراف</span></button><button class="nav-btn" data-view="employeeCustomers" hidden><span class="nav-symbol" aria-hidden="true">♙</span><span>ملفات العملاء</span></button><button class="nav-btn" data-view="hr" hidden><span class="nav-symbol" aria-hidden="true">✦</span><span>إدارة الموارد البشرية</span></button><button class="nav-btn" data-view="requests"><span class="nav-symbol" aria-hidden="true">◎</span><span>طلبات الموظفين</span></button><button class="nav-btn" data-view="audit"><span class="nav-symbol" aria-hidden="true">⌕</span><span>سجل المراجعة</span></button><button class="nav-btn" data-view="trash"><span class="nav-symbol" aria-hidden="true">↶</span><span>سلة المحذوفات</span></button><button class="nav-btn" data-view="backups"><span class="nav-symbol" aria-hidden="true">▤</span><span>النسخ الاحتياطي</span></button><button class="nav-btn" data-view="settings"><span class="nav-symbol" aria-hidden="true">⚙</span><span>الإعدادات والروابط</span></button>
           </div>
-        </nav>
+        </nav>v>
         <div class="sidebar-foot">
           <span class="sidebar-foot-mark">IRF</span>
           <div><strong>ISLAM RAAFAT AL-FAYED MOTORS</strong><small>إدارة المعرض والحسابات</small></div>
