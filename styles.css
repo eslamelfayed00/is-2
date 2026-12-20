@@ -1691,3 +1691,75 @@ body{background:#eef3ff;color:var(--text)}
   .sidebar-heading::before{width:52px!important;height:45px!important;font-size:20px!important}
   .sidebar-heading::after{font-size:9px!important}
 }
+
+
+/* IRF MOTORS — interlocking athletic lettermark identity */
+.brand-mark {
+  position:relative;
+  width:68px;
+  height:58px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  padding:0 0 8px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#d9ad58;
+  font-family:Arial, sans-serif;
+  font-size:29px;
+  font-style:italic;
+  font-weight:1000;
+  letter-spacing:-5px;
+  line-height:.9;
+  text-shadow:1px 0 #fff0c4,-1px 0 #9c6d25,0 3px 8px rgba(0,0,0,.18);
+  box-shadow:none;
+  isolation:isolate;
+}
+.brand-mark::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  width:58%;
+  height:3px;
+  right:7%;
+  bottom:18px;
+  border-radius:99px;
+  background:linear-gradient(90deg,transparent,#f3d28c,#a8752c);
+  transform:rotate(-28deg);
+  opacity:.95;
+}
+.brand-mark::after {
+  content:"MOTORS";
+  position:absolute;
+  bottom:2px;
+  left:0;
+  right:0;
+  color:currentColor;
+  font-family:Arial,sans-serif;
+  font-size:7px;
+  font-style:normal;
+  font-weight:900;
+  letter-spacing:2.2px;
+  line-height:1;
+  text-align:center;
+  text-shadow:none;
+}
+.brand-mark.large {width:88px;height:78px;font-size:39px;padding-bottom:11px}
+.brand-mark.large::after {font-size:9px;letter-spacing:2.8px;bottom:3px}
+.brand-mark.small {width:58px;height:48px;font-size:25px;padding-bottom:9px}
+.brand-mark.small::after {font-size:6px;letter-spacing:1.8px;bottom:2px}
+.brand-lockup {gap:9px}
+.brand-lockup strong {font-size:clamp(15px,1.3vw,20px)!important;font-weight:1000!important;letter-spacing:1.8px!important;color:#d7ad61!important}
+.brand-lockup span {font-size:9px!important;letter-spacing:1.1px;color:#aebbd0!important}
+.showroom-hero .hero-brand {font-size:clamp(24px,2.2vw,34px);font-style:italic;letter-spacing:2px;color:#f0c978;text-shadow:0 3px 14px #0006}
+.showroom-hero .hero-brand small {font-size:9px;letter-spacing:1.5px;color:#e4eaf5}
+.sidebar .sidebar-foot-mark {position:relative;color:#d9ad58;font-weight:1000;font-style:italic;letter-spacing:-2px}
+.sidebar .sidebar-foot-mark::after {content:"MOTORS";display:block;font:800 5px Arial,sans-serif;letter-spacing:1px;text-align:center;margin-top:-2px}
+@media(max-width:720px){
+  .brand-mark.small {width:48px;height:43px;font-size:22px}
+  .brand-lockup strong {font-size:14px!important;max-width:190px}
+  .brand-lockup span {font-size:7px!important}
+}
