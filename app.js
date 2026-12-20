@@ -5416,6 +5416,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   };
   const filterSidebar=()=>{
     const term=String(sidebarSearch.value||"").trim().toLocaleLowerCase("ar");
+    if(!term){
+      sidebar.querySelectorAll(".nav-group").forEach(group=>{
+        const containsCurrent=Array.from(group.querySelectorAll(".nav-btn[data-view]")).some(btn=>btn.dataset.view===currentView);
+        group.classList.toggle("is-open",containsCurrent);
+        const heading=group.querySelector(".nav-group-title");
+        if(heading)heading.setAttribute("aria-expanded",String(containsCurrent));
+      });
+    }
     sidebar.querySelectorAll(".nav-group").forEach(group=>{
       if(term && !group.classList.contains("is-open")){
         group.classList.add("is-open");
