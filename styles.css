@@ -1791,3 +1791,44 @@ body{background:#eef3ff;color:var(--text)}
 @media(max-width:920px){
   .sidebar-heading::before{width:58px!important;height:49px!important;font-size:16px!important}
 }
+
+/* Sidebar IRF MOTORS vector emblem: a graphic mark, not plain stacked text. */
+.sidebar-heading::before,
+.sidebar-heading::after{content:none!important;display:none!important}
+.sidebar-heading{
+  grid-template-columns:72px minmax(0,1fr)!important;
+  column-gap:12px!important;
+}
+.sidebar-brand-logo{
+  grid-column:1!important;
+  grid-row:1 / span 3!important;
+  width:72px;height:58px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;position:relative;
+  border:1px solid rgba(182,138,73,.34);
+  border-radius:12px;
+  background:linear-gradient(145deg,#fffefa 0%,#f4ead8 100%);
+  box-shadow:0 5px 13px rgba(24,52,91,.10),inset 0 1px #fff;
+  overflow:hidden;
+}
+.sidebar-brand-logo::before{
+  content:"";position:absolute;inset:4px;
+  border:1px solid rgba(24,52,91,.08);border-radius:8px;pointer-events:none;
+}
+.sidebar-brand-logo svg{width:64px;height:35px;overflow:visible;display:block}
+.sidebar-brand-logo .logo-main{
+  fill:none;stroke:#18345b;stroke-width:5.2;stroke-linecap:square;
+  stroke-linejoin:bevel;
+}
+.sidebar-brand-logo .logo-accent{
+  fill:none;stroke:#bd914c;stroke-width:2.8;stroke-linecap:round;
+}
+.sidebar-brand-logo span{
+  display:block;color:#9b702f;font:900 7px/1 Arial,sans-serif;
+  letter-spacing:3px;margin:1px 0 0 3px;
+}
+@media(max-width:920px){
+  .sidebar-heading{grid-template-columns:68px minmax(0,1fr)!important}
+  .sidebar-brand-logo{width:68px;height:55px}
+  .sidebar-brand-logo svg{width:60px}
+}
