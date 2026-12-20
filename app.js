@@ -5383,6 +5383,22 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("exportBtn").addEventListener("click",exportCsv);
   $("globalSearch").addEventListener("input",render);
   $("mainNav").addEventListener("click",(event)=>{
+    const groupToggle=event.target.closest(".nav-group-title");
+    if(groupToggle){
+      const group=groupToggle.closest(".nav-group");
+      if(!group)return;
+      const wasOpen=group.classList.contains("is-open");
+      $("mainNav").querySelectorAll(".nav-group.is-open").forEach(item=>{
+        item.classList.remove("is-open");
+        const heading=item.querySelector(".nav-group-title");
+        if(heading)heading.setAttribute("aria-expanded","false");
+      });
+      if(!wasOpen){
+        group.classList.add("is-open");
+        groupToggle.setAttribute("aria-expanded","true");
+      }
+      return;
+    }
     const btn=event.target.closest("[data-view]");
     if(!btn)return;
     currentView=btn.dataset.view;
@@ -5401,6 +5417,11 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   const filterSidebar=()=>{
     const term=String(sidebarSearch.value||"").trim().toLocaleLowerCase("ar");
     sidebar.querySelectorAll(".nav-group").forEach(group=>{
+      if(term && !group.classList.contains("is-open")){
+        group.classList.add("is-open");
+        const heading=group.querySelector(".nav-group-title");
+        if(heading)heading.setAttribute("aria-expanded","true");
+      }
       let visible=0;
       group.querySelectorAll(".nav-btn[data-view]").forEach(btn=>{
         const match=!term||btn.textContent.toLocaleLowerCase("ar").includes(term);
