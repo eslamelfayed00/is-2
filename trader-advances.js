@@ -106,7 +106,7 @@ function promptEdit(row){
 document.addEventListener("click",async event=>{
  const nav=event.target.closest('[data-view="traderAdvances"]');
  if(nav){
-  event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+  event.preventDefault();
   if(!API()||!API().isAdmin()){alert("هذه الشاشة متاحة للإدارة فقط.");return;}
   document.querySelectorAll(".nav-btn").forEach(x=>x.classList.toggle("active",x===nav));
   const title=document.getElementById("pageTitle");if(title)title.textContent="سلف التجار المستحقة";
