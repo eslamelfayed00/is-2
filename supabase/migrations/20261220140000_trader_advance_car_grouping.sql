@@ -49,7 +49,7 @@ begin
   end if;
 
   if p_movement_type='disbursement' then
-    if p_car_id is null or v_car_name is null then raise exception 'اختر السيارة المرتبطة بالسلفة'; end if;
+    if (p_car_id is null and (p_id is null or v_existing.car_id is not null)) or v_car_name is null then raise exception 'اختر السيارة المرتبطة بالسلفة'; end if;
     if exists (
       select 1 from public.trader_advance_movements d
       where d.user_id=v_user and d.movement_type='disbursement'
