@@ -1626,3 +1626,68 @@ body{background:#eef3ff;color:var(--text)}
 .sidebar .nav-home-item.active{background:linear-gradient(110deg,#176bd2,#0c54b5)!important;color:#fff!important;border-color:#176bd2!important;box-shadow:0 5px 13px rgba(20,91,187,.20)!important}
 .sidebar .nav-home-item.active .nav-symbol{background:rgba(255,255,255,.18)!important;color:#fff!important;border-color:rgba(255,255,255,.2)!important}
 .app-shell.nav-collapsed .sidebar .nav-home-item{justify-content:center!important;padding:5px!important}
+
+
+/* Sidebar brand identity: IRF mark and full showroom name. */
+.sidebar-heading{
+  display:grid!important;
+  grid-template-columns:56px minmax(0,1fr)!important;
+  grid-template-rows:auto auto auto!important;
+  column-gap:11px!important;
+  align-items:center!important;
+  padding:7px 9px 14px!important;
+}
+.sidebar-heading::before{
+  content:"IRF"!important;
+  grid-column:1!important;
+  grid-row:1 / span 3!important;
+  display:grid!important;
+  place-items:center!important;
+  width:56px!important;
+  height:48px!important;
+  margin:0!important;
+  border:1.5px solid #b68a49!important;
+  border-radius:12px!important;
+  background:linear-gradient(145deg,#fffdf8,#f5ead7)!important;
+  color:#18345b!important;
+  box-shadow:0 4px 12px rgba(24,52,91,.10),inset 0 0 0 3px rgba(182,138,73,.10)!important;
+  font-family:Arial,sans-serif!important;
+  font-size:21px!important;
+  font-weight:900!important;
+  letter-spacing:-1.3px!important;
+  line-height:1!important;
+}
+.sidebar-heading::after{
+  content:"ISLAM RAAFAT AL-FAYED MOTORS"!important;
+  grid-column:2!important;
+  grid-row:1!important;
+  display:block!important;
+  align-self:end!important;
+  margin:0 0 3px!important;
+  color:#18345b!important;
+  font-family:Arial,sans-serif!important;
+  font-size:clamp(8px,.78vw,10px)!important;
+  font-weight:900!important;
+  letter-spacing:.15px!important;
+  line-height:1.3!important;
+  overflow-wrap:anywhere!important;
+}
+.sidebar-heading strong{
+  grid-column:2!important;
+  grid-row:2!important;
+  align-self:start!important;
+  color:#203b62!important;
+  font-size:14px!important;
+}
+.sidebar-heading>span{
+  grid-column:2!important;
+  grid-row:3!important;
+  align-self:start!important;
+  color:#8493a9!important;
+  font-size:10px!important;
+}
+@media(max-width:920px){
+  .sidebar-heading{grid-template-columns:52px minmax(0,1fr)!important;column-gap:10px!important}
+  .sidebar-heading::before{width:52px!important;height:45px!important;font-size:20px!important}
+  .sidebar-heading::after{font-size:9px!important}
+}
