@@ -1647,17 +1647,18 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const trafficCost=trafficInvoiceRows.reduce((sum,x)=>sum+amount(x.actualCost),0);
     const trafficNetProfit=trafficRevenue-trafficCost;
     const trafficCollected=trafficInvoiceRows.reduce((sum,x)=>sum+(x.collections||[]).reduce((v,p)=>v+amount(p.amount),0),0);
+    const trafficCollectedProfit=trafficInvoiceRows.reduce((sum,x)=>sum+trafficInvoiceRealizedProfit(x),0);
     const trafficCostPaid=trafficInvoiceRows.reduce((sum,x)=>sum+(x.costPayments||[]).reduce((v,p)=>v+amount(p.amount),0),0);
     const trafficReceivables=trafficInvoiceRows.reduce((sum,x)=>sum+Math.max(0,amount(x.customerAmount)-(x.collections||[]).reduce((v,p)=>v+amount(p.amount),0)),0);
     const trafficCostPayables=trafficInvoiceRows.reduce((sum,x)=>sum+Math.max(0,amount(x.actualCost)-(x.costPayments||[]).reduce((v,p)=>v+amount(p.amount),0)),0);
-    const netProfit = showroomVehicleNetProfit-expenses+profitLossNet+financeCommissionIncomeTotal+trafficNetProfit;
+    const netProfit = showroomVehicleNetProfit-expenses+profitLossNet+financeCommissionIncomeTotal+trafficCollectedProfit;
     const totalResultIncludingBrokerage = netProfit+commissionNet;
     return {
       cars:cars.length, inventory:inventory.length, sold:sold.length,
       sales, salesCollected, soldCost, purchase, profit, grossProfit:profit, showroomVehicleNetProfit, partnerProfitShare, netProfit, totalResultIncludingBrokerage,
       carRemainingTotal, receivableDebts, payableDebts, expenses, capitalIn, capitalOut,
       profitFromPeople, lossToPeople, profitLossNet, commissionNet, financeCommissionIncomeTotal, capitalNet,
-      trafficRevenue,trafficCost,trafficNetProfit,trafficCollected,trafficCostPaid,trafficReceivables,trafficCostPayables,
+      trafficRevenue,trafficCost,trafficNetProfit,trafficCollected,trafficCollectedProfit,trafficCostPaid,trafficReceivables,trafficCostPayables,
       totalReceivables:carRemainingTotal+receivableDebts
     };
   }
@@ -1884,7 +1885,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const trafficCostPaid=trafficInvoices.reduce((sum,item)=>sum+(item.costPayments||[]).filter(p=>p.date>=startDate&&p.date<=endDate).reduce((v,p)=>v+amount(p.amount),0),0);
     const trafficReceivables=trafficInvoices.reduce((sum,item)=>sum+Math.max(0,amount(item.customerAmount)-(item.collections||[]).reduce((v,p)=>v+amount(p.amount),0)),0);
     const trafficCostPayables=trafficInvoices.reduce((sum,item)=>sum+Math.max(0,amount(item.actualCost)-(item.costPayments||[]).reduce((v,p)=>v+amount(p.amount),0)),0);
-    const netResult = showroomVehicleNetProfit-operatingExpenses+profitFromPeople-lossToPeople+financeCommissionIncome+trafficNetProfit;
+    const trafficCollectedProfit=trafficInvoiceRealizedProfitForPeriod(startDate,endDate);
+    const netResult = showroomVehicleNetProfit-operatingExpenses+profitFromPeople-lossToPeople+financeCommissionIncome+trafficCollectedProfit;
     const totalResultIncludingBrokerage = netResult+commissionNet;
     const carReceivables = sold.reduce((sum,car)=>sum+carRemaining(car),0);
     const receivableDebts = rows.debts.filter(debt=>String(debt.nature||"").includes("لنا")).reduce((sum,debt)=>sum+debtRemaining(debt),0);
@@ -1928,7 +1930,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         cashReconciliations:reconciliations.length,unreconciledCashDays:unreconciledCashDates.length
       },
       sales,soldCost,allPurchaseCost,inventoryCost,
-      grossProfit,showroomVehicleNetProfit,partnerProfitShare,operatingExpenses,profitFromPeople,lossToPeople,financeCommissionIncome,trafficRevenue,trafficCost,trafficNetProfit,trafficCollected,trafficCostPaid,trafficReceivables,trafficCostPayables,commissionNet,netResult,totalResultIncludingBrokerage,
+      grossProfit,showroomVehicleNetProfit,partnerProfitShare,operatingExpenses,profitFromPeople,lossToPeople,financeCommissionIncome,trafficRevenue,trafficCost,trafficNetProfit,trafficCollected,trafficCollectedProfit,trafficCostPaid,trafficReceivables,trafficCostPayables,commissionNet,netResult,totalResultIncludingBrokerage,
       carReceivables,receivableDebts,payableDebts,totalReceivables:carReceivables+receivableDebts,
       carPaidToDate,capitalIn,capitalOut,capitalNet:capitalIn-capitalOut+profitFromPeople-lossToPeople,
       cashIn,cashOut,cashNet:cashIn-cashOut,bankIn,bankOut,bankNet:bankIn-bankOut,
@@ -3086,6 +3088,23 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const costPaid=costPayments.reduce((sum,p)=>sum+amount(p.amount),0);
     return {collected,costPaid,receivable:Math.max(0,amount(invoice.customerAmount)-collected),costPayable:Math.max(0,amount(invoice.actualCost)-costPaid),profit:amount(invoice.customerAmount)-amount(invoice.actualCost)};
   }
+  function trafficInvoiceRealizedProfit(invoice, throughDate) {
+    const customerAmount=amount(invoice&&invoice.customerAmount);
+    const actualCost=amount(invoice&&invoice.actualCost);
+    const collected=(Array.isArray(invoice&&invoice.collections)?invoice.collections:[])
+      .filter(payment=>!throughDate||String(payment.date||"")<=String(throughDate))
+      .reduce((sum,payment)=>sum+amount(payment.amount),0);
+    // Traffic-invoice receipts recover the invoice cost first. Only the excess
+    // collected above cost is recognized as realized profit, capped at the invoice margin.
+    return Math.min(Math.max(0,customerAmount-actualCost),Math.max(0,Math.min(customerAmount,collected)-actualCost));
+  }
+  function trafficInvoiceRealizedProfitForPeriod(startDate,endDate) {
+    const beforeDate=new Date(String(startDate)+"T12:00:00");
+    beforeDate.setDate(beforeDate.getDate()-1);
+    const beforeKey=beforeDate.getFullYear()+"-"+String(beforeDate.getMonth()+1).padStart(2,"0")+"-"+String(beforeDate.getDate()).padStart(2,"0");
+    return (state.trafficInvoices||[]).reduce((sum,invoice)=>
+      sum+trafficInvoiceRealizedProfit(invoice,endDate)-trafficInvoiceRealizedProfit(invoice,beforeKey),0);
+  }
   function renderTrafficInvoices() {
     const invoices=(state.trafficInvoices||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
     const totals=invoices.reduce((sum,item)=>{const t=trafficInvoiceTotals(item);sum.revenue+=amount(item.customerAmount);sum.cost+=amount(item.actualCost);sum.profit+=t.profit;sum.collected+=t.collected;sum.costPaid+=t.costPaid;sum.receivable+=t.receivable;sum.costPayable+=t.costPayable;return sum;},{revenue:0,cost:0,profit:0,collected:0,costPaid:0,receivable:0,costPayable:0});
@@ -3944,7 +3963,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const trafficCostPaid=(state.trafficInvoices||[]).reduce((sum,x)=>sum+(x.costPayments||[]).filter(p=>inPeriod(p.date)).reduce((v,p)=>v+amount(p.amount),0),0);
     const showroomVehicleNetProfit=showroomVehicleProfit(sold);
      const partnerProfitShare=gross-showroomVehicleNetProfit;
-     const net = showroomVehicleNetProfit-expenseTotal+profitFromPeople-lossToPeople+financeCommissionIncomeForPeriod+trafficNetProfit;
+     const trafficCollectedProfit=trafficInvoiceRealizedProfitForPeriod(reportStartDate,reportEndDate);
+     const net = showroomVehicleNetProfit-expenseTotal+profitFromPeople-lossToPeople+financeCommissionIncomeForPeriod+trafficCollectedProfit;
      const totalResultIncludingBrokerage=net+commissionNet;
     let comparisonData=null,comparisonLabel="";
     if(reportYear!=="ALL"&&reportMonth!=="ALL"){
