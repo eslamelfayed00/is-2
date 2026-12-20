@@ -5406,6 +5406,57 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     render();
   });
   const sidebar=$("mainNav").closest(".sidebar"),appShell=$("appShell"),sidebarToggle=$("sidebarToggle"),sidebarSearch=$("sidebarSearch");
+  const mainNav=$("mainNav"),navFrame=$("sidebarNavFrame"),scrollTrack=$("sidebarScrollTrack"),scrollThumb=$("sidebarScrollThumb");
+  let sidebarScrollDrag=null;
+  const updateSidebarScrollbar=()=>{
+    if(!navFrame||!scrollTrack||!scrollThumb)return;
+    const trackHeight=scrollTrack.clientHeight,viewHeight=mainNav.clientHeight,totalHeight=mainNav.scrollHeight;
+    if(!trackHeight||!viewHeight||totalHeight<=viewHeight+1){scrollTrack.hidden=true;return;}
+    scrollTrack.hidden=false;
+    const thumbHeight=Math.max(30,Math.min(trackHeight,trackHeight*viewHeight/totalHeight));
+    const maxThumbTop=Math.max(0,trackHeight-thumbHeight),maxScroll=totalHeight-viewHeight;
+    const top=maxScroll?maxThumbTop*mainNav.scrollTop/maxScroll:0;
+    scrollThumb.style.height=thumbHeight+"px";
+    scrollThumb.style.transform="translateY("+top+"px)";
+    scrollTrack.setAttribute("aria-valuenow",String(Math.round(100*(mainNav.scrollTop/maxScroll))));
+  };
+  const scrollFromTrackPointer=event=>{
+    const rect=scrollTrack.getBoundingClientRect(),trackHeight=scrollTrack.clientHeight;
+    const thumbHeight=scrollThumb.offsetHeight,maxThumbTop=Math.max(0,trackHeight-thumbHeight);
+    const localY=Math.max(0,Math.min(trackHeight,event.clientY-rect.top));
+    const thumbTop=Math.max(0,Math.min(maxThumbTop,localY-(sidebarScrollDrag?sidebarScrollDrag.offset:thumbHeight/2)));
+    const maxScroll=Math.max(0,mainNav.scrollHeight-mainNav.clientHeight);
+    mainNav.scrollTop=maxThumbTop?maxScroll*thumbTop/maxThumbTop:0;
+    updateSidebarScrollbar();
+  };
+  scrollTrack.addEventListener("pointerdown",event=>{
+    if(scrollTrack.hidden)return;
+    const onThumb=event.target===scrollThumb;
+    const thumbRect=scrollThumb.getBoundingClientRect();
+    sidebarScrollDrag={pointerId:event.pointerId,offset:onThumb?event.clientY-thumbRect.top:scrollThumb.offsetHeight/2};
+    scrollTrack.setPointerCapture(event.pointerId);
+    if(!onThumb)scrollFromTrackPointer(event);
+    event.preventDefault();
+  });
+  scrollTrack.addEventListener("pointermove",event=>{if(sidebarScrollDrag&&sidebarScrollDrag.pointerId===event.pointerId)scrollFromTrackPointer(event);});
+  const endSidebarScrollDrag=event=>{if(sidebarScrollDrag&&sidebarScrollDrag.pointerId===event.pointerId)sidebarScrollDrag=null;};
+  scrollTrack.addEventListener("pointerup",endSidebarScrollDrag);
+  scrollTrack.addEventListener("pointercancel",endSidebarScrollDrag);
+  scrollTrack.addEventListener("keydown",event=>{
+    const step=Math.max(48,mainNav.clientHeight*.7);
+    if(event.key==="ArrowUp")mainNav.scrollTop-=48;
+    else if(event.key==="ArrowDown")mainNav.scrollTop+=48;
+    else if(event.key==="PageUp")mainNav.scrollTop-=step;
+    else if(event.key==="PageDown")mainNav.scrollTop+=step;
+    else if(event.key==="Home")mainNav.scrollTop=0;
+    else if(event.key==="End")mainNav.scrollTop=mainNav.scrollHeight;
+    else return;
+    event.preventDefault();updateSidebarScrollbar();
+  });
+  mainNav.addEventListener("scroll",updateSidebarScrollbar,{passive:true});
+  window.addEventListener("resize",updateSidebarScrollbar);
+  if(typeof ResizeObserver!=="undefined"){const navResizeObserver=new ResizeObserver(updateSidebarScrollbar);navResizeObserver.observe(navFrame);navResizeObserver.observe(mainNav);}
+  if(typeof MutationObserver!=="undefined"){const navMutationObserver=new MutationObserver(()=>requestAnimationFrame(updateSidebarScrollbar));navMutationObserver.observe(mainNav,{subtree:true,childList:true,attributes:true,attributeFilter:["class","hidden"]});}
   const applySidebarState=()=>{
     let savedCollapsed=false;try{savedCollapsed=localStorage.getItem("isMotorsNavCollapsed")==="1";}catch(_){}
     const collapsed=window.matchMedia("(min-width: 921px)").matches&&savedCollapsed;
@@ -5460,6 +5511,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     }
   });
   filterSidebar();
+  requestAnimationFrame(updateSidebarScrollbar);
   $("mainContent").addEventListener("input",event=>{if(event.target&&event.target.closest("#fcForm")){if(event.target.name==="dueDate")event.target.dataset.touched="1";updateFcForm();}});
   $("mainContent").addEventListener("change",event=>{if(event.target&&event.target.closest("#fcForm")){if(["source","commissionMode","cycle"].includes(event.target.name))updateFcForm();if(["disbursedDate","cycle","days"].includes(event.target.name)){const f=$("fcForm").elements;f.dueDate.dataset.touched="";f.dueDate.value=fcDue(f.disbursedDate.value||today(),f.cycle.value,num(f.days.value));}}});
   $("mainContent").addEventListener("submit",async event=>{if(event.target&&event.target.id==="fcForm"){event.preventDefault();const b=event.target.querySelector('button[type="submit"]');if(b)b.disabled=true;try{await saveFcForm(event.target);}catch(e){const box=$("fcError");if(box)box.textContent=e.message||"تعذر حفظ العملية.";}finally{if(b)b.disabled=false;}}if(event.target&&event.target.id==="fcCollectForm"){event.preventDefault();const form=event.target,b=form.querySelector('button[type="submit"]');if(b)b.disabled=true;try{await fcCollect(form);}catch(e){const box=$("fcCollectError");if(box)box.textContent=e.message||"تعذر تسجيل التحصيل.";}finally{if(b)b.disabled=false;}}});
