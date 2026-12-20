@@ -5391,7 +5391,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   });
   const sidebar=$("mainNav").closest(".sidebar"),appShell=$("appShell"),sidebarToggle=$("sidebarToggle"),sidebarSearch=$("sidebarSearch");
   const applySidebarState=()=>{
-    let savedCollapsed=false;try{savedCollapsed=localStorage.getItem("isMotorsNavCollapsed")==="1";}catch(_){}\n    const collapsed=window.matchMedia("(min-width: 921px)").matches&&savedCollapsed;
+    let savedCollapsed=false;try{savedCollapsed=localStorage.getItem("isMotorsNavCollapsed")==="1";}catch(_){}
+    const collapsed=window.matchMedia("(min-width: 921px)").matches&&savedCollapsed;
     appShell.classList.toggle("nav-collapsed",collapsed);
     sidebarToggle.setAttribute("aria-expanded",String(!collapsed));
     sidebarToggle.setAttribute("aria-label",collapsed?"فتح القائمة":"طي القائمة");
