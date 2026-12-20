@@ -54,6 +54,7 @@
   // Isolated trader advances: the RPC writes a dedicated cashbook source and never edits showroom records.
   window.ISMotorsTraderAdvances = {
     isAdmin: () => role === "admin",
+    cars: () => (state.cars || []).filter(car => car && car.id).map(car => ({id:String(car.id), name:String(car.model || car.name || "سيارة")})),
     load: async () => {
       if (role !== "admin" || !session || !session.user) throw new Error("هذه الشاشة متاحة للإدارة فقط.");
       const result = await db.from("trader_advance_movements").select("*")
@@ -64,7 +65,7 @@
     },
     save: async (row) => {
       if (role !== "admin" || !session || !session.user) throw new Error("لا توجد صلاحية للحفظ.");
-      const result = await db.rpc("save_trader_advance_movement", {
+      const result = await db.rpc("save_trader_advance_movement_for_car", {
         p_id: row.id || null,
         p_movement_type: row.movement_type,
         p_trader_name: row.trader_name,
@@ -73,7 +74,9 @@
         p_payment_method: row.payment_method,
         p_note: row.note || "",
         p_commission_amount: Number(row.commission_amount || 0),
-        p_related_advance_id: row.related_advance_id || null
+        p_related_advance_id: row.related_advance_id || null,
+        p_car_id: row.car_id || null,
+        p_car_name: row.car_name || null
       });
       if (result.error) throw result.error;
       return result.data;
