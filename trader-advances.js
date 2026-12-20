@@ -133,7 +133,7 @@ document.addEventListener("click",async event=>{
 },true);
 document.addEventListener("submit",async event=>{
  if(event.target.id!=="traderAdvanceForm")return;
- event.preventDefault();const form=event.target,data=new FormData(form);
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();const form=event.target,data=new FormData(form);
  const payload={movement_type:mode,trader_name:"",amount:Number(data.get("amount")),movement_date:String(data.get("movement_date")||""),payment_method:String(data.get("payment_method")||"cash"),note:String(data.get("note")||"").trim(),commission_amount:0,related_advance_id:null};
  if(mode==="disbursement"){
   payload.trader_name=String(data.get("trader_name")||"").trim();
@@ -157,7 +157,7 @@ document.addEventListener("submit",async event=>{
  const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;
  try{await API().save(payload);rows=await API().load();render();alert(mode==="disbursement"?"تم حفظ صرف السلفة بنجاح.":mode==="collection"?"تم حفظ تحصيل أصل السلفة بنجاح.":"تم حفظ تحصيل عمولة السلفة بنجاح.");}
  catch(e){alert(e.message||"تعذر حفظ الحركة.");if(button)button.disabled=false;}
-});
+},true);
 document.addEventListener("DOMContentLoaded",()=>{installNav();styles();});
 if(document.readyState!=="loading"){installNav();styles();}
 })();
