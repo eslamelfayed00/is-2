@@ -4259,6 +4259,18 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const allowed=wrapper.dataset.showValues?JSON.parse(wrapper.dataset.showValues):[wrapper.dataset.showValue];
       wrapper.hidden=!trigger||!allowed.includes(trigger.value);
     });
+    const carSelect=host.querySelector('[name="car_id"]');
+    if(carSelect&&editingCollection==="financialTransactions"){
+      const category=String((host.querySelector('[name="category"]')||{}).value||"");
+      const current=carSelect.value;
+      let cars=state.cars||[];
+      if(category==="تحصيل من عميل")cars=cars.filter(car=>isSoldCar(car)&&carRemaining(car)>0);
+      const options=[{value:"",label:category==="تحصيل من عميل"?"— اختر سيارة مباعة لها متبقي —":"— اختر السيارة —"}]
+        .concat(cars.map(car=>({value:String(car.id)+"|"+String(car.model||"سيارة"),label:String(car.model||"سيارة")+" · "+String(car.chassis||"")})))
+        .concat([{value:"__other__",label:"أخرى — سيارة من خارج المعرض"}]);
+      carSelect.innerHTML=options.map(option=>'<option value="'+esc(option.value)+'">'+esc(option.label)+'</option>').join("");
+      carSelect.value=options.some(option=>String(option.value)===String(current))?current:"";
+    }
   }
 
   function updateCarSalePreview(){
@@ -4504,8 +4516,12 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if(data.car_id==="__other__" && !externalCarName){
         toast("اكتب اسم السيارة من خارج المعرض.","error");return;
       }
-      if(data.category==="تحصيل من عميل" && car && (amount(car.salePrice)<=0 || carPaid(car)+amountValue>amount(car.salePrice)+0.0001)){
-        toast("التحصيل يتجاوز المتبقي من سعر بيع السيارة أو أن السيارة لم يُحدد لها سعر بيع.", "error");
+      if(data.category==="تحصيل من عميل" && car && (!isSoldCar(car)||carRemaining(car)<=0)){
+        toast("لا يمكن تسجيل تحصيل إلا لسيارة مباعة ولها مبلغ متبقٍ على العميل.", "error");
+        return;
+      }
+      if(data.category==="تحصيل من عميل" && car && amountValue>carRemaining(car)+0.0001){
+        toast("مبلغ التحصيل أكبر من المتبقي المستحق على العميل.", "error");
         return;
       }
       if(data.category==="سداد ثمن شراء سيارة" && car){
