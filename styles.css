@@ -1832,3 +1832,9 @@ body{background:#eef3ff;color:var(--text)}
   .sidebar-brand-logo{width:68px;height:55px}
   .sidebar-brand-logo svg{width:60px}
 }
+
+
+/* Compact current-month movement card on the home dashboard */
+.recent-visual-panel .visual-tx-table{max-height:230px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.recent-visual-panel .visual-tx-head,.recent-visual-panel .visual-tx-row{padding-top:6px;padding-bottom:6px}
+@media(max-width:760px){.recent-visual-panel .visual-tx-table{max-height:190px}}
