@@ -4265,9 +4265,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const current=carSelect.value;
       let cars=state.cars||[];
       if(category==="تحصيل من عميل")cars=cars.filter(car=>isSoldCar(car)&&carRemaining(car)>0);
-      const options=[{value:"",label:category==="تحصيل من عميل"?"— اختر سيارة مباعة لها متبقي —":"— اختر السيارة —"}]
-        .concat(cars.map(car=>({value:String(car.id)+"|"+String(car.model||"سيارة"),label:String(car.model||"سيارة")+" · "+String(car.chassis||"")})))
-        .concat([{value:"__other__",label:"أخرى — سيارة من خارج المعرض"}]);
+      if(category==="سداد ثمن شراء سيارة")cars=cars.filter(car=>carPurchaseRemaining(car)>0);
+      const purchasePayment=category==="سداد ثمن شراء سيارة";
+      const options=[{value:"",label:category==="تحصيل من عميل"?"— اختر سيارة مباعة لها متبقي —":(purchasePayment?"— اختر سيارة عليها باقي للمورد —":"— اختر السيارة —")}]
+        .concat(cars.map(car=>{
+          const remaining=purchasePayment?carPurchaseRemaining(car):0;
+          const paid=purchasePayment?Math.max(0,amount(car.purchasePrice)-remaining):0;
+          const label=String(car.model||"سيارة")+" · "+String(car.chassis||"");
+          return {value:String(car.id)+"|"+String(car.model||"سيارة"),label:purchasePayment?label+" · الشراء "+money(car.purchasePrice)+" · المدفوع "+money(paid)+" · المتبقي "+money(remaining):label};
+        }));
+      if(["وارد عمولة وساطة بيع سيارة","منصرف عمولة وساطة بيع سيارة"].includes(category))options.push({value:"__other__",label:"أخرى — سيارة من خارج المعرض"});
       carSelect.innerHTML=options.map(option=>'<option value="'+esc(option.value)+'">'+esc(option.label)+'</option>').join("");
       carSelect.value=options.some(option=>String(option.value)===String(current))?current:"";
     }
@@ -4525,9 +4532,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         return;
       }
       if(data.category==="سداد ثمن شراء سيارة" && car){
-        const reversed=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
-        const already=financialTransactions.filter(tx=>String(tx.car_id||"")===String(car.id)&&tx.category==="car_purchase"&&!reversed.has(String(tx.id))).reduce((sum,tx)=>sum+amount(tx.amount),0);
-        if(already+amountValue>amount(car.purchasePrice)+0.0001){toast("مبلغ السداد يتجاوز تكلفة شراء السيارة المسجلة.", "error");return;}
+        const remaining=carPurchaseRemaining(car);
+        if(remaining<=0){toast("السيارة لا يوجد عليها مبلغ متبقٍ للمورد أو البائع.", "error");return;}
+        if(amountValue>remaining+0.0001){toast("مبلغ السداد أكبر من المتبقي عليك للبائع ("+money(remaining)+").", "error");return;}
       }
       if(data.category==="سداد تجهيز سيارة" && car){
         const reversed=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
