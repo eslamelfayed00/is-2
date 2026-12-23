@@ -4225,7 +4225,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       ["capital","رأس المال والخزينة","capital"],["partnerMovements","حركة الشركاء","partners"],
       ["financeCommissions","عمولات التمويل","financeCommissions"],
       ["financeCommissionProviders","جهات التمويل","financeCommissions"],
-      ["trafficInvoices","الفواتير المرورية","trafficInvoices"],["documents","المستندات","documents"]
+      ["trafficInvoices","الفواتير المرورية","trafficInvoices"]
     ];
     const searchable = [];
     sources.forEach(([key,label,view]) => {
