@@ -4221,18 +4221,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function normaliseGlobalSearchText(value) {
     return String(value == null ? "" : value).toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
       .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
-      .replace(/[ـ\u064B-\u065F\u0670]/g, "").replace(/\s+/g, " ").trim();
+      .replace(/[ـ\\u064B-\\u065F\\u0670]/g, "")
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
   }
+
   function renderGlobalSearchResults(query) {
-    const normalise = value => String(value == null ? "" : value).toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
-      .replace(/[ـ\u064B-\u065F\u0670]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-    const q = normalise(query);
+    const q = normaliseGlobalSearchText(query);
     if (!q) return "";
-    const words = q.split(/\s+/).filter(Boolean);
+    const words = q.split(/\\s+/).filter(Boolean);
     const routeMap = {
       cars:["السيارات","cars"], rentalCars:["سيارات التأجير","rentals"],
       rentalContracts:["عقود التأجير","rentals"], rentalExpenses:["مصروفات التأجير","rentals"],
@@ -4244,24 +4242,37 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       traderAdvanceSearchRows:["حركات سلف التجار","traderAdvances"]
     };
     const searchable = [];
+    const indexedRecords = new WeakSet();
     const addRows = (rows,label,view,key) => {
       if (!Array.isArray(rows)) return;
       rows.forEach(record => {
-        if (record && typeof record === "object") searchable.push({record,label,view,key});
+        if (!record || typeof record !== "object" || indexedRecords.has(record)) return;
+        indexedRecords.add(record);
+        searchable.push({record,label,view,key});
       });
     };
-    const visited = new WeakSet();
-    const walkState = (value,path) => {
-      if (!value || typeof value !== "object" || visited.has(value)) return;
-      visited.add(value);
+    // Walk every nested state branch. Arrays are indexed as records; standalone
+    // objects (such as settings and closing summaries) are indexed as well.
+    // Use an ancestor set rather than a global visited set so a shared record
+    // cannot disappear merely because it was encountered through another path.
+    const walkState = (value,path,insideRecord=false,ancestors=new WeakSet()) => {
+      if (!value || typeof value !== "object" || ancestors.has(value)) return;
+      ancestors.add(value);
       if (Array.isArray(value)) {
-        const rootKey=(String(path||"").match(/^[^.\[]+/)||[""])[0];
+        const rootKey=(String(path||"").match(/^[^.[\\]]+/)||[""])[0];
         const mapped=routeMap[rootKey] || [titles[rootKey] || rootKey || "بيانات النظام","overview"];
         addRows(value,mapped[0],mapped[1],path);
-        value.forEach((child,index)=>walkState(child,path+"["+index+"]"));
-        return;
+        value.forEach((child,index)=>walkState(child,path+"["+index+"]",true,ancestors));
+      } else {
+        if (path && !insideRecord) {
+          const rootKey=(String(path).match(/^[^.[\\]]+/)||[""])[0];
+          const mapped=routeMap[rootKey] || [titles[rootKey] || rootKey || "بيانات النظام","overview"];
+          addRows([value],mapped[0],mapped[1],path);
+        }
+        Object.entries(value).forEach(([key,child])=>
+          walkState(child,path?path+"."+key:key,insideRecord,ancestors));
       }
-      Object.entries(value).forEach(([key,child])=>walkState(child,path?path+"."+key:key));
+      ancestors.delete(value);
     };
     walkState(state || {},"");
     [
@@ -4292,27 +4303,40 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       [expenseWorkspace && expenseWorkspace.cars,"سيارات المصروفات","cars","expenseCars"],
       [expenseWorkspace && expenseWorkspace.custody_movements,"حركات العهدة","requests","expenseCustodyMovements"]
     ].forEach(([rows,label,view,key])=>addRows(rows,label,view,key));
+
     const getText = value => {
       if (value == null) return "";
       if (["string","number","boolean"].includes(typeof value)) return String(value);
       if (Array.isArray(value)) return value.map(getText).join(" ");
-      if (typeof value === "object") return Object.entries(value).map(([key,val]) => key+" "+getText(val)).join(" ");
+      if (typeof value === "object") return Object.entries(value)
+        .map(([key,val]) => key+" "+getText(val)).join(" ");
       return "";
     };
-    const compactQuery=q.replace(/\s+/g,"");
+    const compactQuery=q.replace(/\\s+/g,"");
     const results = searchable.map(item => {
       const rawText = getText(item.record);
-      const searchText = normalise(rawText);
+      const searchText = normaliseGlobalSearchText(rawText);
       return Object.assign({},item,{rawText,searchText});
-    }).filter(item => words.every(word => item.searchText.includes(word)) || item.searchText.replace(/\s+/g,"").includes(compactQuery))
-      .slice(0,60);
+    }).filter(item =>
+      words.every(word => item.searchText.includes(word)) ||
+      item.searchText.replace(/\\s+/g,"").includes(compactQuery)
+    ).slice(0,100);
+
     const cards = results.map(item => {
       const r=item.record||{};
-      const name=String(r.model||r.name||r.full_name||r.person_name||r.trader_name||r.employee_name||r.customerName||r.customer||r.partyName||r.partnerName||r.partner||r.provider_name||r.title||r.sellerName||r.category||r.description||"سجل بدون اسم");
-      const detail=[r.chassis,r.phone,r.sellerName,r.customer,r.person_name,r.trader_name,r.employee_name,r.date||r.transaction_date||r.movement_date||r.expense_date||r.saleDate||r.dueDate,r.description,r.note,r.notes,r.reference,r.reason].filter(Boolean).map(String).join(" · ");
+      const name=String(r.model||r.name||r.full_name||r.fullName||r.person_name||
+        r.trader_name||r.traderName||r.employee_name||r.employeeName||
+        r.customerName||r.customer_name||r.customer||r.partyName||
+        r.partnerName||r.partner||r.provider_name||r.title||
+        r.sellerName||r.seller_name||r.category||r.description||"سجل بدون اسم");
+      const detail=[r.chassis,r.phone,r.sellerName,r.seller_name,r.customer,
+        r.person_name,r.trader_name,r.employee_name,r.date||r.transaction_date||
+        r.movement_date||r.expense_date||r.saleDate||r.dueDate,
+        r.description,r.note,r.notes,r.reference,r.reason]
+        .filter(Boolean).map(String).join(" · ");
       return '<button type="button" class="data-card global-search-result" data-search-view="'+esc(item.view)+'" style="width:100%;text-align:inherit;cursor:pointer"><div class="data-card-head"><div><div class="data-card-title">'+esc(name)+'</div><div class="data-card-sub">'+esc(item.label)+'</div></div><span class="badge badge-gold">فتح القسم</span></div>'+(detail?'<div class="data-card-sub">'+esc(detail.slice(0,220))+'</div>':'')+'</button>';
     }).join("");
-    return '<section class="panel section-gap global-search-panel"><div class="section-title-row"><div><h3>'+(results.length?"نتائج البحث في كل الأقسام":"لا توجد نتائج مطابقة")+'</h3><p class="panel-note">البحث يشمل السجلات المحمّلة من أقسام النظام المتاحة لحسابك الحالي، مع مطابقة كل كلمات البحث.</p></div><span class="muted">'+results.length+' نتيجة'+(results.length===60?' · أول 60':'')+'</span></div>'+(cards?'<div class="data-list">'+cards+'</div>':empty("راجع كتابة الاسم أو جرّب جزءًا مميزًا منه."))+'</section>';
+    return '<section class="panel section-gap global-search-panel"><div class="section-title-row"><div><h3>'+(results.length?"نتائج البحث في كل الأقسام":"لا توجد نتائج مطابقة")+'</h3><p class="panel-note">البحث يشمل السجلات والبيانات المحمّلة التي يملك حسابك الحالي صلاحية الوصول إليها فقط.</p></div><span class="muted">'+results.length+' نتيجة'+(results.length===100?' · أول 100':'')+'</span></div>'+(cards?'<div class="data-list">'+cards+'</div>':empty("راجع كتابة الاسم أو جرّب جزءًا مميزًا منه."))+'</section>';
   }
 
   function render() {
