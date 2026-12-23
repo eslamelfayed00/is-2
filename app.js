@@ -338,6 +338,7 @@
   let hrSelectedMonth = "";
   let aiConversation = [];
   let financialTransactions = [];
+  let traderAdvanceSearchRows = [];
   let cashReconciliations = [];
   let auditEntries = [];
   let backupEntries = [];
@@ -740,6 +741,7 @@
         } catch (_) { isCashbookOwner = false; }
         configureNavigationForRole("admin");
         await loadAdminState();
+        await loadTraderAdvanceSearchRows();
         await loadFinancialOperations();
         await loadRequests();
         await loadAdminCustodyWorkspace();
@@ -4209,6 +4211,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<section class="panel section-gap"><h3>مصروفات التأجير المسجلة</h3>'+(expenseCards||empty("لا توجد مصروفات تأجير مسجلة بعد."))+'</section>'+'<dialog id="rentalCarEditDialog" class="editor-dialog"><form id="rental-car-edit-form" class="form-grid"><input type="hidden" name="carId"><h3 class="full">تعديل بيانات سيارة التأجير</h3><label>موديل / بيان السيارة<input name="model" required maxlength="120"></label><label>رقم اللوحة<input name="plate" maxlength="40"></label><label>تاريخ الشراء<input name="purchaseDate" type="date" required></label><label>قيمة شراء الأصل (ج.م)<input name="purchaseCost" type="number" min="0.01" step="0.01" required></label><label>الإيجار اليومي المقترح<input name="dailyRate" type="number" min="0" step="0.01"></label><label>الإيجار الشهري المقترح<input name="monthlyRate" type="number" min="0" step="0.01"></label><label>مالك السيارة<input name="ownerName" maxlength="120"></label><label>نظام عمولة المعرض<select name="ownerCommissionMode"><option value="none">بدون عمولة</option><option value="percent">نسبة مئوية</option><option value="fixed">مبلغ ثابت لكل عقد</option></select></label><label>قيمة العمولة<input name="ownerCommissionValue" type="number" min="0" step="0.01"></label><label class="full">ملاحظات<input name="notes" maxlength="500"></label><div class="dialog-actions full"><button class="btn btn-primary" type="submit">حفظ تعديل السيارة</button><button class="btn btn-outline" type="button" data-action="rental-edit-close">إلغاء</button></div></form></dialog><dialog id="rentalContractEditDialog" class="editor-dialog"><form id="rental-contract-edit-form" class="form-grid"><input type="hidden" name="contractId"><h3 class="full">تعديل عقد الإيجار</h3><label>السيارة<select name="carId" required></select></label><label>اسم المستأجر<input name="customer" required maxlength="120"></label><label>رقم الهاتف<input name="phone" type="tel" maxlength="40"></label><label>بداية الإيجار<input name="startDate" type="date" required></label><label>نهاية الإيجار<input name="endDate" type="date" required></label><label>سعر الإيجار اليومي<input name="dailyRate" type="number" min="0" step="0.01"></label><label>سعر الإيجار الشهري<input name="monthlyRate" type="number" min="0" step="0.01"></label><label>عمولة المعرض لهذا العقد<select name="ownerCommissionMode"><option value="inherit">حسب إعداد السيارة</option><option value="none">بدون عمولة</option><option value="percent">نسبة مئوية</option><option value="fixed">مبلغ ثابت للعقد</option></select></label><label>قيمة العمولة (% أو ج.م)<input name="ownerCommissionValue" type="number" min="0" step="0.01"></label><label>التأمين المتفق عليه<input name="deposit" type="number" min="0" step="0.01" required></label><label class="full">شروط وملاحظات العقد<input name="notes" maxlength="500"></label><div class="full panel-note" id="rentalContractEditHistory"></div><div class="dialog-actions full"><button class="btn btn-primary" type="submit">حفظ تعديلات العقد</button><button class="btn btn-outline" type="button" data-action="rental-edit-close">إلغاء</button></div></form></dialog>';
   }
 
+  async function loadTraderAdvanceSearchRows() {
+    const result = await db.from("trader_advance_movements").select("*")
+      .eq("user_id", session.user.id)
+      .order("movement_date", {ascending:false}).order("created_at", {ascending:false});
+    if (result.error) throw result.error;
+    traderAdvanceSearchRows = result.data || [];
+  }
+
   function normaliseGlobalSearchText(value) {
     return String(value == null ? "" : value).toLowerCase()
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -4230,7 +4240,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       capital:["رأس المال والخزينة","capital"], partnerMovements:["حركة الشركاء","partners"],
       financeCommissions:["عمولات التمويل","financeCommissions"],
       financeCommissionProviders:["جهات التمويل","financeCommissions"],
-      trafficInvoices:["الفواتير المرورية","trafficInvoices"], documents:["المستندات","backups"]
+      trafficInvoices:["الفواتير المرورية","trafficInvoices"], documents:["المستندات","backups"],
+      traderAdvanceSearchRows:["حركات سلف التجار","traderAdvances"]
     };
     const searchable = [];
     const addRows = (rows,label,view,key) => {
@@ -4246,6 +4257,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     });
     [
       [financialTransactions,"حركات الخزينة","cashbook","financialTransactions"],
+      [traderAdvanceSearchRows,"حركات سلف التجار","traderAdvances","traderAdvanceSearchRows"],
       [employeeAdvances,"سلف الموظفين","requests","employeeAdvances"],
       [requests,"طلبات الموظفين","requests","requests"],
       [auditEntries,"سجل المراجعة","audit","audit"],
