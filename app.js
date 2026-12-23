@@ -4259,13 +4259,13 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       if (!value || typeof value !== "object" || ancestors.has(value)) return;
       ancestors.add(value);
       if (Array.isArray(value)) {
-        const rootKey=(String(path||"").match(/^[^.[\\]]+/)||[""])[0];
+        const rootKey=String(path||"").split(".")[0].split("[")[0];
         const mapped=routeMap[rootKey] || [titles[rootKey] || rootKey || "بيانات النظام","overview"];
         addRows(value,mapped[0],mapped[1],path);
         value.forEach((child,index)=>walkState(child,path+"["+index+"]",true,ancestors));
       } else {
         if (path && !insideRecord) {
-          const rootKey=(String(path).match(/^[^.[\\]]+/)||[""])[0];
+          const rootKey=String(path).split(".")[0].split("[")[0];
           const mapped=routeMap[rootKey] || [titles[rootKey] || rootKey || "بيانات النظام","overview"];
           addRows([value],mapped[0],mapped[1],path);
         }
