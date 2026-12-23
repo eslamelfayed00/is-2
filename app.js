@@ -4209,6 +4209,57 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<section class="panel section-gap"><h3>مصروفات التأجير المسجلة</h3>'+(expenseCards||empty("لا توجد مصروفات تأجير مسجلة بعد."))+'</section>'+'<dialog id="rentalCarEditDialog" class="editor-dialog"><form id="rental-car-edit-form" class="form-grid"><input type="hidden" name="carId"><h3 class="full">تعديل بيانات سيارة التأجير</h3><label>موديل / بيان السيارة<input name="model" required maxlength="120"></label><label>رقم اللوحة<input name="plate" maxlength="40"></label><label>تاريخ الشراء<input name="purchaseDate" type="date" required></label><label>قيمة شراء الأصل (ج.م)<input name="purchaseCost" type="number" min="0.01" step="0.01" required></label><label>الإيجار اليومي المقترح<input name="dailyRate" type="number" min="0" step="0.01"></label><label>الإيجار الشهري المقترح<input name="monthlyRate" type="number" min="0" step="0.01"></label><label>مالك السيارة<input name="ownerName" maxlength="120"></label><label>نظام عمولة المعرض<select name="ownerCommissionMode"><option value="none">بدون عمولة</option><option value="percent">نسبة مئوية</option><option value="fixed">مبلغ ثابت لكل عقد</option></select></label><label>قيمة العمولة<input name="ownerCommissionValue" type="number" min="0" step="0.01"></label><label class="full">ملاحظات<input name="notes" maxlength="500"></label><div class="dialog-actions full"><button class="btn btn-primary" type="submit">حفظ تعديل السيارة</button><button class="btn btn-outline" type="button" data-action="rental-edit-close">إلغاء</button></div></form></dialog><dialog id="rentalContractEditDialog" class="editor-dialog"><form id="rental-contract-edit-form" class="form-grid"><input type="hidden" name="contractId"><h3 class="full">تعديل عقد الإيجار</h3><label>السيارة<select name="carId" required></select></label><label>اسم المستأجر<input name="customer" required maxlength="120"></label><label>رقم الهاتف<input name="phone" type="tel" maxlength="40"></label><label>بداية الإيجار<input name="startDate" type="date" required></label><label>نهاية الإيجار<input name="endDate" type="date" required></label><label>سعر الإيجار اليومي<input name="dailyRate" type="number" min="0" step="0.01"></label><label>سعر الإيجار الشهري<input name="monthlyRate" type="number" min="0" step="0.01"></label><label>عمولة المعرض لهذا العقد<select name="ownerCommissionMode"><option value="inherit">حسب إعداد السيارة</option><option value="none">بدون عمولة</option><option value="percent">نسبة مئوية</option><option value="fixed">مبلغ ثابت للعقد</option></select></label><label>قيمة العمولة (% أو ج.م)<input name="ownerCommissionValue" type="number" min="0" step="0.01"></label><label>التأمين المتفق عليه<input name="deposit" type="number" min="0" step="0.01" required></label><label class="full">شروط وملاحظات العقد<input name="notes" maxlength="500"></label><div class="full panel-note" id="rentalContractEditHistory"></div><div class="dialog-actions full"><button class="btn btn-primary" type="submit">حفظ تعديلات العقد</button><button class="btn btn-outline" type="button" data-action="rental-edit-close">إلغاء</button></div></form></dialog>';
   }
 
+  function normaliseGlobalSearchText(value) {
+    return String(value == null ? "" : value).toLowerCase()
+      .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/[ـ\\u064B-\\u065F\\u0670]/g, "").replace(/\\s+/g, " ").trim();
+  }
+  function renderGlobalSearchResults(query) {
+    const q = normaliseGlobalSearchText(query);
+    if (!q) return "";
+    const sources = [
+      ["cars","السيارات","cars"],["rentalCars","سيارات التأجير","rentals"],
+      ["rentalContracts","عقود التأجير","rentals"],["rentalExpenses","مصروفات التأجير","rentals"],
+      ["expenses","المصروفات","expenses"],["debts","الذمم والأقساط","debts"],
+      ["capital","رأس المال والخزينة","capital"],["partnerMovements","حركة الشركاء","partners"],
+      ["financeCommissions","عمولات التمويل","financeCommissions"],
+      ["financeCommissionProviders","جهات التمويل","financeCommissions"],
+      ["trafficInvoices","الفواتير المرورية","trafficInvoices"],["documents","المستندات","documents"]
+    ];
+    const searchable = [];
+    sources.forEach(([key,label,view]) => {
+      (Array.isArray(state[key]) ? state[key] : []).forEach(record => {
+        searchable.push({record,label,view,key});
+      });
+    });
+    (Array.isArray(financialTransactions) ? financialTransactions : []).forEach(record =>
+      searchable.push({record,label:"حركات الخزينة",view:"cashbook",key:"financialTransactions"}));
+    (Array.isArray(employeeAdvances) ? employeeAdvances : []).forEach(record =>
+      searchable.push({record,label:"سلف الموظفين",view:"requests",key:"employeeAdvances"}));
+    (Array.isArray(auditEntries) ? auditEntries : []).forEach(record =>
+      searchable.push({record,label:"سجل المراجعة",view:"audit",key:"audit"}));
+    const getText = value => {
+      if (value == null) return "";
+      if (["string","number","boolean"].includes(typeof value)) return String(value);
+      if (Array.isArray(value)) return value.map(getText).join(" ");
+      if (typeof value === "object") return Object.values(value).map(getText).join(" ");
+      return "";
+    };
+    const results = searchable.map(item => {
+      const text = getText(item.record);
+      return Object.assign({},item,{searchText:normaliseGlobalSearchText(text),rawText:text});
+    }).filter(item => item.searchText.includes(q)).slice(0,40);
+    const headingText = results.length ? "نتائج البحث في كل الأقسام" : "لا توجد نتائج مطابقة في السجلات المحمّلة";
+    const cards = results.map(item => {
+      const r=item.record||{};
+      const name=String(r.model||r.name||r.partyName||r.customer||r.partner||r.provider_name||r.title||r.category||r.description||"سجل بدون اسم");
+      const detail=[r.chassis,r.phone,r.date||r.saleDate||r.dueDate,r.description].filter(Boolean).map(String).join(" · ");
+      return '<button type="button" class="data-card global-search-result" data-search-view="'+esc(item.view)+'" style="width:100%;text-align:inherit;cursor:pointer"><div class="data-card-head"><div><div class="data-card-title">'+esc(name)+'</div><div class="data-card-sub">'+esc(item.label)+'</div></div><span class="badge badge-gold">فتح القسم</span></div>'+(detail?'<div class="data-card-sub">'+esc(detail.slice(0,220))+'</div>':'')+'</button>';
+    }).join("");
+    return '<section class="panel section-gap global-search-panel"><div class="section-title-row"><div><h3>'+headingText+'</h3><p class="panel-note">البحث يشمل بيانات الأقسام المتاحة في لوحة التحكم.</p></div><span class="muted">'+results.length+' نتيجة'+(results.length===40?' · أول 40':'')+'</span></div>'+(cards?'<div class="data-list">'+cards+'</div>':empty("جرّب كلمة أخرى أو جزءًا من الاسم أو رقم السيارة."))+'</section>';
+  }
+
   function render() {
     if (role !== "admin" && role !== "employee_manager" && role !== "expense_reviewer") return;
     if (role === "employee_manager" && !(["staff","requests","hr"].includes(currentView) || (isDesignatedEmployeeAccount() && ["attendance","employeeCustomers"].includes(currentView)))) currentView = "staff";
@@ -4245,6 +4296,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     else if (currentView === "receivables") host.innerHTML = renderReceivables();
     else if (currentView === "requests") host.innerHTML = renderRequests();
     else if (currentView === "settings") host.innerHTML = renderSettings();
+    if (currentView === "overview" && ($("globalSearch").value || "").trim()) host.innerHTML += renderGlobalSearchResults($("globalSearch").value);
     $("pageTitle").textContent = currentView==="traderAdvances" ? "سلف التجار المستحقة" : (role==="expense_reviewer" ? (expenseReviewerTab==="advances"?"سلف الموظفين":(expenseReviewerTab==="monthlyClosing"?"التقفيل الشهري للعهدة":"المصروفات والعهدة")) : (titles[currentView] || "الرئيسية"));
     if(currentView==="management") renderAiConversation();
     translateDOM(document);
@@ -4964,6 +5016,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     renderNotificationPanel();
   });
   $("mainContent").addEventListener("click",async(event)=>{
+    const globalResult=event.target.closest("[data-search-view]");
+    if(globalResult){currentView=globalResult.dataset.searchView; $("globalSearch").value=""; render(); return;}
     if(event.target.closest('[data-action="open-rental-owners"]')){currentView="rentalOwners";render();return;}
     const monthStep=event.target.closest("[data-expense-month-step]");
     if(monthStep){shiftExpenseLedgerMonth(Number(monthStep.dataset.expenseMonthStep)||0);render();return;}
