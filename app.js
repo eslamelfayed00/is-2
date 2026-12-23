@@ -4315,7 +4315,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const compactQuery=q.replace(/\s+/g,"");
     const results = searchable.map(item => {
       const rawText = getText(item.record);
-      const searchText = normaliseGlobalSearchText(rawText);
+      const searchText = normaliseGlobalSearchText([item.label,item.key,rawText].filter(Boolean).join(" "));
       return Object.assign({},item,{rawText,searchText});
     }).filter(item =>
       words.every(word => item.searchText.includes(word)) ||
