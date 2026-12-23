@@ -4269,7 +4269,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const rawText = getText(item.record);
       const searchText = normalise(rawText);
       return Object.assign({},item,{rawText,searchText});
-    }).filter(item => words.every(word => item.searchText.includes(word)))
+    }).filter(item => words.every(word => item.searchText.includes(word)) || item.searchText.replace(/\\s+/g,"").includes(q.replace(/\\s+/g,"")))
       .slice(0,60);
     const cards = results.map(item => {
       const r=item.record||{};
