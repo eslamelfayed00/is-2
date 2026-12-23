@@ -4211,9 +4211,9 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function normaliseGlobalSearchText(value) {
     return String(value == null ? "" : value).toLowerCase()
-      .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
-      .replace(/[ـ\\u064B-\\u065F\\u0670]/g, "").replace(/\\s+/g, " ").trim();
+      .replace(/[ـ\u064B-\u065F\u0670]/g, "").replace(/\s+/g, " ").trim();
   }
   function renderGlobalSearchResults(query) {
     const q = normaliseGlobalSearchText(query);
