@@ -4221,16 +4221,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function normaliseGlobalSearchText(value) {
     return String(value == null ? "" : value).toLowerCase()
-      .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
-      .replace(/[ـ\\u064B-\\u065F\\u0670]/g, "")
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+      .replace(/[ـ\u064B-\u065F\u0670]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   }
 
   function renderGlobalSearchResults(query) {
     const q = normaliseGlobalSearchText(query);
     if (!q) return "";
-    const words = q.split(/\\s+/).filter(Boolean);
+    const words = q.split(/\s+/).filter(Boolean);
     const routeMap = {
       cars:["السيارات","cars"], rentalCars:["سيارات التأجير","rentals"],
       rentalContracts:["عقود التأجير","rentals"], rentalExpenses:["مصروفات التأجير","rentals"],
@@ -4312,14 +4312,14 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         .map(([key,val]) => key+" "+getText(val)).join(" ");
       return "";
     };
-    const compactQuery=q.replace(/\\s+/g,"");
+    const compactQuery=q.replace(/\s+/g,"");
     const results = searchable.map(item => {
       const rawText = getText(item.record);
       const searchText = normaliseGlobalSearchText(rawText);
       return Object.assign({},item,{rawText,searchText});
     }).filter(item =>
       words.every(word => item.searchText.includes(word)) ||
-      item.searchText.replace(/\\s+/g,"").includes(compactQuery)
+      item.searchText.replace(/\s+/g,"").includes(compactQuery)
     ).slice(0,100);
 
     const cards = results.map(item => {
@@ -5568,6 +5568,8 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("cancelEditorBtn").addEventListener("click",()=>$("editorDialog").close());
   $("exportBtn").addEventListener("click",exportCsv);
   $("globalSearch").addEventListener("input",render);
+  $("globalSearch").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();render();$("globalSearch").blur();}});
+  $("globalSearchBtn").addEventListener("click",()=>render());
   $("mainNav").addEventListener("click",(event)=>{
     const groupToggle=event.target.closest(".nav-group-title");
     if(groupToggle){
