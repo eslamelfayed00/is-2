@@ -5567,9 +5567,31 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   $("closeEditorBtn").addEventListener("click",()=>$("editorDialog").close());
   $("cancelEditorBtn").addEventListener("click",()=>$("editorDialog").close());
   $("exportBtn").addEventListener("click",exportCsv);
-  $("globalSearch").addEventListener("input",render);
-  $("globalSearch").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();render();$("globalSearch").blur();}});
-  $("globalSearchBtn").addEventListener("click",()=>render());
+  function runGlobalSearch(){
+    const input=$("globalSearch"),host=$("mainContent");
+    if(!input||!host)return;
+    const query=String(input.value||"").trim();
+    const previous=host.querySelector(".global-search-panel");
+    if(previous)previous.remove();
+    if(!query){
+      toast("اكتب كلمة البحث أولاً.","");
+      input.focus();
+      return;
+    }
+    try{
+      const markup=renderGlobalSearchResults(query);
+      host.insertAdjacentHTML("beforeend",markup);
+      const panel=host.querySelector(".global-search-panel");
+      if(panel)panel.scrollIntoView({behavior:"smooth",block:"start"});
+      else toast("تعذر عرض نتائج البحث. حاول تحديث الصفحة.","error");
+    }catch(error){
+      console.error("global search failed",error);
+      toast("تعذر تنفيذ البحث: "+(error&&error.message?error.message:"خطأ غير معروف"),"error");
+    }
+  }
+  $("globalSearch").addEventListener("input",runGlobalSearch);
+  $("globalSearch").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();runGlobalSearch();$("globalSearch").blur();}});
+  $("globalSearchBtn").addEventListener("click",event=>{event.preventDefault();runGlobalSearch();});
   $("mainNav").addEventListener("click",(event)=>{
     const groupToggle=event.target.closest(".nav-group-title");
     if(groupToggle){
