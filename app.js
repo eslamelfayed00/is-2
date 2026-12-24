@@ -151,7 +151,7 @@
   document.querySelectorAll(".language-select").forEach(select=>{select.value=uiLanguage;});
 
   const emptyState = () => ({
-    cars: [], rentalCars: [], rentalContracts: [], rentalExpenses: [], expenses: [], debts: [], capital: [], partnerMovements: [], financeCommissions: [], financeCommissionProviders: [], trafficInvoices: [],
+    cars: [], rentalCars: [], rentalContracts: [], rentalExpenses: [], rentalProfitSettlements: [], expenses: [], debts: [], capital: [], partnerMovements: [], financeCommissions: [], financeCommissionProviders: [], trafficInvoices: [],
     closings: {annual:{}, halves:{}, months:{}, snapshots:[]},
     documents: [], actualCash: null, periodFilter: {type:"ALL", year:new Date().getFullYear(), month:new Date().getMonth()+1},
     appSettings: {name:"ISLAM RAAFAT AL-FAYED MOTORS"}
@@ -627,7 +627,7 @@
     Object.keys(base).forEach((key) => {
       if (incoming[key] !== undefined && incoming[key] !== null) base[key] = incoming[key];
     });
-    ["cars","rentalCars","rentalContracts","rentalExpenses","expenses","debts","capital","partnerMovements","documents","financeCommissions","financeCommissionProviders","trafficInvoices"].forEach((key) => {
+    ["cars","rentalCars","rentalContracts","rentalExpenses","rentalProfitSettlements","expenses","debts","capital","partnerMovements","documents","financeCommissions","financeCommissionProviders","trafficInvoices"].forEach((key) => {
       if (!Array.isArray(base[key])) base[key] = [];
     });
     if (!base.closings || typeof base.closings !== "object") base.closings = {};
@@ -1097,7 +1097,7 @@
 
   async function writeStateAudit(beforeState,afterState) {
     if(!beforeState || !afterState) return;
-    const collections=["cars","rentalCars","rentalContracts","rentalExpenses","expenses","debts","capital","partnerMovements","documents","trafficInvoices"];
+    const collections=["cars","rentalCars","rentalContracts","rentalExpenses","rentalProfitSettlements","expenses","debts","capital","partnerMovements","documents","trafficInvoices"];
     const rows=[];
     collections.forEach(collection=>{
       const before=new Map((beforeState[collection]||[]).map(item=>[String(item.id),item]));
@@ -1663,13 +1663,16 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const trafficCostPaid=trafficInvoiceRows.reduce((sum,x)=>sum+(x.costPayments||[]).reduce((v,p)=>v+amount(p.amount),0),0);
     const trafficReceivables=trafficInvoiceRows.reduce((sum,x)=>sum+Math.max(0,amount(x.customerAmount)-(x.collections||[]).reduce((v,p)=>v+amount(p.amount),0)),0);
     const trafficCostPayables=trafficInvoiceRows.reduce((sum,x)=>sum+Math.max(0,amount(x.actualCost)-(x.costPayments||[]).reduce((v,p)=>v+amount(p.amount),0)),0);
-    const netProfit = showroomVehicleNetProfit-expenses+profitLossNet+financeCommissionIncomeTotal+trafficCollectedProfit;
+    const rentalOwnerCommissionTotal=rentalOwnerBalances().reduce((sum,row)=>sum+row.commission,0);
+    const rentalProfitSettlementsTotal=(state.rentalProfitSettlements||[]).reduce((sum,row)=>sum+amount(row.amount),0);
+    const rentalProfitTotal=rentalOwnerCommissionTotal+rentalProfitSettlementsTotal;
+    const netProfit = showroomVehicleNetProfit-expenses+profitLossNet+financeCommissionIncomeTotal+trafficCollectedProfit+rentalProfitTotal;
     const totalResultIncludingBrokerage = netProfit+commissionNet;
     return {
       cars:cars.length, inventory:inventory.length, sold:sold.length,
       sales, salesCollected, soldCost, purchase, profit, grossProfit:profit, showroomVehicleNetProfit, partnerProfitShare, netProfit, totalResultIncludingBrokerage,
       carRemainingTotal, receivableDebts, payableDebts, expenses, capitalIn, capitalOut,
-      profitFromPeople, lossToPeople, profitLossNet, commissionNet, financeCommissionIncomeTotal, capitalNet,
+      profitFromPeople, lossToPeople, profitLossNet, commissionNet, financeCommissionIncomeTotal, rentalOwnerCommissionTotal, rentalProfitSettlementsTotal, rentalProfitTotal, capitalNet,
       trafficRevenue,trafficCost,trafficNetProfit,trafficCollected,trafficCollectedProfit,trafficCostPaid,trafficReceivables,trafficCostPayables,
       totalReceivables:carRemainingTotal+receivableDebts
     };
@@ -2910,7 +2913,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       '<div class="finance-line"><div><strong>صافي ربح الفواتير المرورية</strong><small>المبلغ المستحق من العملاء ناقص التكلفة الفعلية، بغض النظر عن التحصيل أو السداد</small></div><b class="' + (m.trafficNetProfit>=0?"positive":"negative") + '">' + money(m.trafficNetProfit) + '</b></div>' +
       '<div class="finance-line"><div><strong>أرباح من أشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="positive">' + money(m.profitFromPeople) + '</b></div>' +
       '<div class="finance-line"><div><strong>خسائر لأشخاص</strong><small>كما سُجلت في حركات رأس المال</small></div><b class="negative">' + money(m.lossToPeople) + '</b></div>' +
-      '<div class="finance-line"><div><strong>صافي عمولات الوساطة</strong><small>العمولات الواردة ناقص العمولات المنصرفة</small></div><b class="' + (m.commissionNet>=0?"positive":"negative") + '">' + money(m.commissionNet) + '</b></div>' +
+      '<div class="finance-line"><div><strong>صافي عمولات الوساطة</strong><small>العمولات الواردة ناقص العمولات المنصرفة</small></div><b class="' + (m.commissionNet>=0?"positive":"negative") + '">' + money(m.commissionNet) + '</b></div>' + '<div class="finance-line"><div><strong>أرباح التأجير المعتمدة للمعرض</strong><small>عمولة المعرض من سيارات الملاك + المبالغ التي تم تحويلها للأرباح بتسوية معتمدة</small></div><b class="' + (m.rentalProfitTotal>=0?"positive":"negative") + '">' + money(m.rentalProfitTotal) + '</b></div>' +
        '<div class="finance-line finance-total"><div><strong>صافي أرباح المعرض</strong><small>مجمل ربح السيارات ناقص مصروفات التشغيل، مع الأرباح والخسائر الإضافية، دون عمولات الوساطة</small></div><b class="' + (m.netProfit>=0?"positive":"negative") + '">' + money(m.netProfit) + '</b></div>' +
        '<div class="finance-line finance-total"><div><strong>إجمالي النتيجة مع عمولات الوساطة</strong><small>صافي أرباح المعرض + صافي عمولات الوساطة</small></div><b class="' + (m.totalResultIncludingBrokerage>=0?"positive":"negative") + '">' + money(m.totalResultIncludingBrokerage) + '</b></div>' +
       '</div></section>';
@@ -4154,17 +4157,45 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         gross+=collected;commission+=rentalOwnerCommission(contract,car,collected);
       });
       const paid=valid.filter(t=>t.source_type==="rental_owner_payout"&&String(t.car_id||"")===key).reduce((sum,t)=>sum+amount(t.amount),0);
-      const row={carId:key,car:car.model||"سيارة",plate:car.plate||"",owner,gross,commission,due:Math.max(0,gross-commission),paid,balance:Math.max(0,gross-commission-paid)};
+      const transferredToProfit=(state.rentalProfitSettlements||[]).filter(t=>String(t.carId)===key).reduce((sum,t)=>sum+amount(t.amount),0);
+      const due=Math.max(0,gross-commission);
+      const row={carId:key,car:car.model||"سيارة",plate:car.plate||"",owner,gross,commission,due,paid,transferredToProfit,balance:Math.max(0,due-paid-transferredToProfit)};
       groups.set(key,row);
     });
     return Array.from(groups.values());
   }
+  function rentalProfitTransferRows(){
+    const reversed=new Set(financialTransactions.filter(t=>t.reversal_of).map(t=>String(t.reversal_of)));
+    const valid=financialTransactions.filter(t=>!t.reversal_of&&!reversed.has(String(t.id)));
+    const ownerRows=rentalOwnerBalances();
+    return (state.rentalCars||[]).map(car=>{
+      const key=String(car.id),contracts=(state.rentalContracts||[]).filter(c=>String(c.carId)===key);
+      let gross=0;
+      contracts.forEach(contract=>{
+        const collected=valid.filter(t=>t.source_type==="rental_income"&&String(t.source_id||"")===String(contract.id)&&t.direction==="inflow").reduce((sum,t)=>sum+amount(t.amount),0);
+        gross+=collected;
+      });
+      const transferred=(state.rentalProfitSettlements||[]).filter(t=>String(t.carId)===key).reduce((sum,t)=>sum+amount(t.amount),0);
+      const expenses=(state.rentalExpenses||[]).filter(t=>String(t.carId)===key).reduce((sum,t)=>sum+amount(t.amount),0);
+      const ownerRow=String(car.ownerName||"").trim()?ownerRows.find(t=>t.carId===key):null;
+      const available=ownerRow?ownerRow.balance:Math.max(0,gross-expenses-transferred);
+      return {carId:key,car:car.model||"سيارة",owner:String(car.ownerName||"").trim(),gross,expenses,transferred,available};
+    });
+  }
   function renderRentalOwners(){
-    const rows=rentalOwnerBalances(),totalDue=rows.reduce((s,x)=>s+x.due,0),totalPaid=rows.reduce((s,x)=>s+x.paid,0),totalBalance=rows.reduce((s,x)=>s+x.balance,0);
+    const rows=rentalOwnerBalances(),totalDue=rows.reduce((s,x)=>s+x.due,0),totalPaid=rows.reduce((s,x)=>s+x.paid,0),totalBalance=rows.reduce((s,x)=>s+x.balance,0),totalTransferred=(state.rentalProfitSettlements||[]).reduce((s,x)=>s+amount(x.amount),0);
     const options=rows.filter(x=>x.balance>0.0001).map(x=>'<option value="'+esc(x.carId)+'">'+esc(x.car)+' — '+esc(x.owner)+' (متاح '+money(x.balance)+')</option>').join("");
-    const cards=rows.map(x=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(x.owner)+'</div><div class="data-card-sub">'+esc(x.car)+' · '+esc(x.plate||"بدون لوحة")+'</div></div><strong class="'+(x.balance>0?"negative":"positive")+'">'+money(x.balance)+'</strong></div><div class="summary-list"><div class="summary-line"><span>إجمالي الإيجار المحصل</span><b>'+money(x.gross)+'</b></div><div class="summary-line"><span>عمولة المعرض</span><b>'+money(x.commission)+'</b></div><div class="summary-line"><span>صافي مستحق المالك</span><b>'+money(x.due)+'</b></div><div class="summary-line"><span>ما تم صرفه للمالك</span><b>'+money(x.paid)+'</b></div><div class="summary-line"><span>المتبقي للمالك</span><b class="'+(x.balance>0?"negative":"positive")+'">'+money(x.balance)+'</b></div></div></article>').join("");
-    return heading("مستحقات ملاك سيارات التأجير","حساب مستقل للإيجارات المحصلة وعمولة المعرض والمبالغ المصروفة لملاك السيارات، دون تحميلها على مصروفات التشغيل.")+
-      '<div class="kpi-grid">'+kpi("إجمالي الإيجار المحصل",money(rows.reduce((s,x)=>s+x.gross,0)),"للسيارات المملوكة للعملاء","blue")+kpi("عمولة المعرض",money(rows.reduce((s,x)=>s+x.commission,0)),"إيراد المعرض فقط","green")+kpi("صافي المستحق للمالكين",money(totalDue),"بعد خصم العمولة","gold")+kpi("المصروف للمالكين",money(totalPaid),"صرف من الخزنة / البنك","red")+kpi("المتبقي للمالكين",money(totalBalance),"التزام لم تتم تسويته","gold")+'</div>'+
+    const transferRows=rentalProfitTransferRows().filter(x=>x.available>0.0001);
+    const transferOptions=transferRows.map(x=>'<option value="'+esc(x.carId)+'">'+esc(x.car)+(x.owner?' — '+esc(x.owner):' — ملك المعرض')+' (متاح للتحويل '+money(x.available)+')</option>').join("");
+    const cards=rows.map(x=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(x.owner)+'</div><div class="data-card-sub">'+esc(x.car)+' · '+esc(x.plate||"بدون لوحة")+'</div></div><strong class="'+(x.balance>0?"negative":"positive")+'">'+money(x.balance)+'</strong></div><div class="summary-list"><div class="summary-line"><span>إجمالي الإيجار المحصل</span><b>'+money(x.gross)+'</b></div><div class="summary-line"><span>عمولة المعرض</span><b>'+money(x.commission)+'</b></div><div class="summary-line"><span>صافي مستحق المالك قبل التسويات</span><b>'+money(x.due)+'</b></div><div class="summary-line"><span>ما تم صرفه للمالك</span><b>'+money(x.paid)+'</b></div><div class="summary-line"><span>تم تحويله لأرباح المعرض</span><b class="positive">'+money(x.transferredToProfit)+'</b></div><div class="summary-line"><span>المتبقي للمالك</span><b class="'+(x.balance>0?"negative":"positive")+'">'+money(x.balance)+'</b></div></div></article>').join("");
+    const history=(state.rentalProfitSettlements||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(x=>{
+      const car=(state.rentalCars||[]).find(c=>String(c.id)===String(x.carId));
+      return '<article class="data-card"><div class="data-card-head"><div><strong>'+esc(car&&car.model||"سيارة تأجير")+'</strong><div class="data-card-sub">'+dateText(x.date)+' · '+esc(x.ownerName||"ملك المعرض")+'</div></div><strong class="positive">'+money(x.amount)+'</strong></div><p class="panel-note">'+esc(x.notes||"تحويل رصيد التأجير إلى أرباح المعرض")+'</p></article>';
+    }).join("");
+    return heading("مستحقات ملاك سيارات التأجير","إدارة صرف مستحقات الملاك وتحويل رصيد التأجير إلى أرباح المعرض في أي وقت، دون انتظار انتهاء عقد الإيجار.")+
+      '<div class="kpi-grid">'+kpi("إجمالي الإيجار المحصل",money(rows.reduce((s,x)=>s+x.gross,0)),"للسيارات المسجلة بأسماء ملاك","blue")+kpi("عمولة المعرض",money(rows.reduce((s,x)=>s+x.commission,0)),"تدخل الأرباح تلقائيًا","green")+kpi("تم صرفه للملاك",money(totalPaid),"صرف من الخزنة / البنك","red")+kpi("تم تحويله للأرباح",money(totalTransferred),"تسوية داخلية معتمدة","green")+kpi("المتبقي للملاك",money(totalBalance),"التزام قائم غير مسدد","gold")+'</div>'+
+      '<section class="panel section-gap"><h3>تحويل رصيد التأجير إلى أرباح المعرض</h3><p class="panel-note">تقدر تحول كل الرصيد المتاح أو جزءًا منه في أي وقت، حتى لو العربية ما زالت مؤجرة. لو السيارة مسجلة باسم مالك، التحويل يخصم المبلغ من مستحقاته ويعتبر موافقة على تنازله عنه لصالح المعرض. لو السيارة ملك المعرض، المتاح هو صافي الإيجار المحصل بعد مصروفات التأجير والتحويلات السابقة.</p><form id="rental-profit-transfer-form" class="form-grid"><label>السيارة / مصدر الرصيد<select name="carId" required><option value="">اختر السيارة</option>'+transferOptions+'</select></label><label>المبلغ المراد تحويله إلى الأرباح<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ التسوية<input name="date" type="date" value="'+today()+'" required></label><label class="full">بيان التسوية<input name="notes" maxlength="300" placeholder="مثال: تحويل رصيد إيجارات محصلة إلى أرباح المعرض"></label><div class="full"><button class="btn btn-primary" type="submit" '+(transferOptions?"":"disabled")+'>اعتماد التحويل إلى أرباح المعرض</button></div></form><p class="panel-note">التحويل تصنيف محاسبي داخلي فقط؛ لا ينشئ واردًا أو منصرفًا جديدًا في الخزينة لأن الإيجار سبق تحصيله وتسجيله. ويظهر المبلغ في صافي أرباح المعرض دون تكرار التحصيل.</p></section>'+
+      (history?'<section class="panel section-gap"><h3>سجل تحويلات أرباح التأجير</h3><div class="data-list">'+history+'</div></section>':'')+
       '<section class="panel section-gap"><h3>صرف مستحق لمالك سيارة</h3><form id="rental-owner-payout-form" class="form-grid"><label>السيارة / المالك<select name="carId" required><option value="">اختر السيارة والمالك</option>'+options+'</select></label><label>المبلغ المراد صرفه<input name="amount" type="number" min="0.01" step="0.01" required></label><label>التاريخ<input name="date" type="date" value="'+today()+'" required></label><label>طريقة الصرف<select name="method"><option value="cash">نقداً من الخزنة</option><option value="bank_transfer">تحويل بنكي</option></select></label><label class="full">بيان / رقم إيصال<input name="notes" maxlength="300" placeholder="مثال: تسليم مستحقات إيجار شهر ديسمبر"></label><div class="full"><button class="btn btn-primary" type="submit" '+(options?"":"disabled")+'>تسجيل صرف مستحق المالك</button></div></form><p class="panel-note">الصرف يسجل كمنصرف نقدي في دفتر الحركة ويخفض التزام المالك، ولا يسجل كمصروف تشغيل أو مصروف تأجير.</p></section>'+
       '<section class="panel section-gap"><h3>كشف حساب ملاك السيارات</h3>'+(cards?'<div class="data-list">'+cards+'</div>':empty("لا توجد سيارات مسجلة بأسماء ملاك خارجيين. أضف اسم المالك في بيانات سيارة التأجير."))+'</section>';
   }
@@ -5263,7 +5294,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       return;
     }
     if(!(form instanceof HTMLFormElement))return;
-    const rentalForms=["rental-car-form","rental-car-edit-form","rental-contract-form","rental-contract-edit-form","rental-expense-form","rental-owner-payout-form"];
+    const rentalForms=["rental-car-form","rental-car-edit-form","rental-contract-form","rental-contract-edit-form","rental-expense-form","rental-owner-payout-form","rental-profit-transfer-form"];
     const isRentalPayment=form.classList.contains("rental-payment-form");
     const isDepositCollect=form.classList.contains("rental-deposit-collect-form");
     const isDepositRefund=form.classList.contains("rental-deposit-refund-form");
@@ -5300,6 +5331,18 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         $("rentalContractEditDialog").close();render();toast("تم تعديل العقد مع الحفاظ على كل الدفعات والتأمينات والحركات السابقة.","success");return;
       }
 
+      if(form.id==="rental-profit-transfer-form"){
+        const carId=String(data.get("carId")||""),car=(state.rentalCars||[]).find(x=>String(x.id)===carId),value=num(data.get("amount")),date=String(data.get("date")||today()),notes=String(data.get("notes")||"").trim();
+        const row=rentalProfitTransferRows().find(x=>x.carId===carId);
+        if(!car||!row)throw new Error("سيارة التأجير غير موجودة أو لا يوجد رصيد متاح للتحويل.");
+        if(value<=0||value>row.available+0.0001||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw new Error("المبلغ يتجاوز رصيد التأجير المتاح أو تاريخ التسوية غير صحيح.");
+        if(isPeriodLocked(date))throw new Error("تاريخ التسوية داخل فترة مقفلة؛ أعد فتح الفترة بسبب موثّق أولاً.");
+        if(String(car.ownerName||"").trim()&&!window.confirm("تأكيد تحويل "+money(value)+" من مستحقات المالك "+car.ownerName+" إلى أرباح المعرض؟ سيتم تخفيض مستحقات المالك بهذا المبلغ."))return;
+        state.rentalProfitSettlements=Array.isArray(state.rentalProfitSettlements)?state.rentalProfitSettlements:[];
+        state.rentalProfitSettlements.unshift({id:makeId(),carId,carName:car.model||"سيارة تأجير",ownerName:String(car.ownerName||"").trim(),amount:value,date,notes,createdAt:new Date().toISOString()});
+        if(!await saveState(true)){state=previous;throw new Error("تعذر حفظ تسوية أرباح التأجير.");}
+        form.reset();render();toast("تم اعتماد التحويل وإضافة المبلغ إلى أرباح المعرض دون إنشاء حركة خزنة مكررة.", "success");return;
+      }
       if(form.id==="rental-owner-payout-form"){
         const carId=String(data.get("carId")||""),car=(state.rentalCars||[]).find(x=>String(x.id)===carId),value=num(data.get("amount")),date=String(data.get("date")||today()),method=String(data.get("method")||"cash");
         const row=rentalOwnerBalances().find(x=>x.carId===carId);
