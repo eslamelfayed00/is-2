@@ -4178,7 +4178,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       const transferred=(state.rentalProfitSettlements||[]).filter(t=>String(t.carId)===key).reduce((sum,t)=>sum+amount(t.amount),0);
       const expenses=(state.rentalExpenses||[]).filter(t=>String(t.carId)===key).reduce((sum,t)=>sum+amount(t.amount),0);
       const ownerRow=String(car.ownerName||"").trim()?ownerRows.find(t=>t.carId===key):null;
-      const available=ownerRow?ownerRow.balance:Math.max(0,gross-expenses-transferred);
+      const available=ownerRow?Math.min(ownerRow.balance,Math.max(0,gross-expenses-ownerRow.paid-transferred)):Math.max(0,gross-expenses-transferred);
       return {carId:key,car:car.model||"سيارة",owner:String(car.ownerName||"").trim(),gross,expenses,transferred,available};
     });
   }
@@ -5335,7 +5335,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
         const carId=String(data.get("carId")||""),car=(state.rentalCars||[]).find(x=>String(x.id)===carId),value=num(data.get("amount")),date=String(data.get("date")||today()),notes=String(data.get("notes")||"").trim();
         const row=rentalProfitTransferRows().find(x=>x.carId===carId);
         if(!car||!row)throw new Error("سيارة التأجير غير موجودة أو لا يوجد رصيد متاح للتحويل.");
-        if(value<=0||value>row.available+0.0001||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw new Error("المبلغ يتجاوز رصيد التأجير المتاح أو تاريخ التسوية غير صحيح.");
+        if(value<=0||value>row.available+0.0001||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("المبلغ يتجاوز رصيد التأجير المتاح أو تاريخ التسوية غير صحيح.");
         if(isPeriodLocked(date))throw new Error("تاريخ التسوية داخل فترة مقفلة؛ أعد فتح الفترة بسبب موثّق أولاً.");
         if(String(car.ownerName||"").trim()&&!window.confirm("تأكيد تحويل "+money(value)+" من مستحقات المالك "+car.ownerName+" إلى أرباح المعرض؟ سيتم تخفيض مستحقات المالك بهذا المبلغ."))return;
         state.rentalProfitSettlements=Array.isArray(state.rentalProfitSettlements)?state.rentalProfitSettlements:[];
