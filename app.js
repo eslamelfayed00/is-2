@@ -656,7 +656,7 @@
     $("appShell").hidden = true;
     $("employeeShell").hidden = true;
   }
-  const SESSION_IDLE_LIMIT_MS=300000, SESSION_WARNING_MS=30000, SESSION_MAX_AGE_MS=28800000;
+  const SESSION_IDLE_LIMIT_MS=180000, SESSION_WARNING_MS=30000, SESSION_MAX_AGE_MS=28800000;
   const SESSION_KEYS={user:"is-motors-session-user",started:"is-motors-session-started",activity:"is-motors-session-activity",logout:"is-motors-session-logout"};
   let sessionGuardActive=false,sessionGuardUserId="",sessionStartedAt=0,sessionLastActivityAt=0,sessionGuardTimer=null,sessionChannel=null,sessionWarningDialog=null,sessionActivityListenersReady=false,sessionActivityBroadcastAt=0,sessionLogoutInProgress=false,lastPointerPosition=null,sessionServerHeartbeatAt=0,sessionHeartbeatInFlight=false;
   function sessionRead(key){try{return localStorage.getItem(key);}catch(_){return null;}}
