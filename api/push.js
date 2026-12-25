@@ -12,6 +12,8 @@ async function verifyUser(req) {
   const userResponse=await fetch(SUPABASE_URL+"/auth/v1/user",{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+token}});
   if(!userResponse.ok)throw Object.assign(new Error("جلسة الدخول غير صالحة."),{status:401});
   const user=await userResponse.json();
+  const sessionResponse=await fetch(SUPABASE_URL+"/rest/v1/rpc/is_current_session_active",{method:"POST",headers:supaHeaders(token),body:"{}"});
+  if(!sessionResponse.ok||(await sessionResponse.json())!==true)throw Object.assign(new Error("انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى."),{status:401});
   const roleResponse=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_my_is_motors_role",{method:"POST",headers:supaHeaders(token),body:"{}"});
   if(!roleResponse.ok)throw Object.assign(new Error("تعذر التحقق من صلاحية الحساب."),{status:403});
   const role=await roleResponse.json();

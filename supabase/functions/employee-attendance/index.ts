@@ -28,6 +28,8 @@ Deno.serve(async(req:Request)=>{
     const userClient=createClient(SUPABASE_URL,ANON_KEY,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
     const {data:userData,error:userError}=await userClient.auth.getUser(token);
     if(userError||!userData.user)return reply(401,{error:"انتهت جلسة الدخول. سجّل الدخول مرة أخرى."});
+    const {data:sessionActive,error:sessionError}=await userClient.rpc("is_current_session_active");
+    if(sessionError||sessionActive!==true)return reply(401,{error:"انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى."});
     const {data:role,error:roleError}=await userClient.rpc("get_my_is_motors_role");
     if(roleError||!["user","employee_manager"].includes(role))return reply(403,{error:"هذا الحساب غير مصرح له بتسجيل الحضور."});
     const body=await req.json().catch(()=>({}));
