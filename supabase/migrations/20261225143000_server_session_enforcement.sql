@@ -68,7 +68,6 @@ as $function$
 declare
   v_user_id uuid := auth.uid();
   v_session_id uuid := private.current_auth_session_id();
-  v_registered boolean := false;
 begin
   if v_user_id is null or v_session_id is null then
     return false;
