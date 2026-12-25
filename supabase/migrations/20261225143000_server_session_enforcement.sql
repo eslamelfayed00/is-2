@@ -154,6 +154,16 @@ $function$;
 
 
 
--- The second migration activates the PostgREST hook and RLS guards only after
--- the application and service endpoints have been deployed with session checks.
+-- Phase one exposes only the narrowly scoped session lifecycle RPCs. The
+-- request hook and RLS enforcement are activated in the second migration.
+revoke all on function public.register_current_session() from public, anon;
+revoke all on function public.touch_current_session() from public, anon;
+revoke all on function public.is_current_session_active() from public, anon;
+revoke all on function public.revoke_current_session() from public, anon;
+
+grant execute on function public.register_current_session() to authenticated;
+grant execute on function public.touch_current_session() to authenticated;
+grant execute on function public.is_current_session_active() to authenticated, service_role;
+grant execute on function public.revoke_current_session() to authenticated;
+
 commit;
