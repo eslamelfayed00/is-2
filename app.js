@@ -622,7 +622,7 @@
     sessionGuardActive=false;sessionGuardUserId="";clearInterval(sessionGuardTimer);sessionGuardTimer=null;
     if(sessionWarningDialog&&sessionWarningDialog.open)sessionWarningDialog.close();
     if(sessionChannel){try{sessionChannel.close();}catch(_){}sessionChannel=null;}
-    if(clearShared)Object.values(SESSION_KEYS).forEach(key=>{try{localStorage.removeItem(key);}catch(_){}});
+    if(clearShared)Object.entries(SESSION_KEYS).forEach(([name,key])=>{if(name==="logout")return;try{localStorage.removeItem(key);}catch(_){}});
   }
   function ensureSessionWarning(){
     if(sessionWarningDialog)return sessionWarningDialog;
