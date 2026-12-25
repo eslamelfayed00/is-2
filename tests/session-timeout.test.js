@@ -179,15 +179,18 @@ test("a logout broadcast logs out peer tabs", () => {
 });
 
 
-test("server session migration binds activity to auth session_id and enforces expiry", () => {
-  const migration = fs.readFileSync("supabase/migrations/20261225143000_server_session_enforcement.sql", "utf8");
-  assert.match(migration, /auth_session_registry/);
-  assert.match(migration, /auth\.jwt\(\)\s*->>\s*'session_id'/);
-  assert.match(migration, /interval '5 minutes'/);
-  assert.match(migration, /interval '8 hours'/);
-  assert.match(migration, /pgrst\.db_pre_request/);
-  assert.match(migration, /private\.is_current_session_active\(\)/);
-  assert.match(migration, /notify pgrst, 'reload config'/);
+test("server session migrations stage registry first and activate enforcement separately", () => {
+  const registry = fs.readFileSync("supabase/migrations/20261225143000_server_session_enforcement.sql", "utf8");
+  const activation = fs.readFileSync("supabase/migrations/20261225144000_activate_server_session_enforcement.sql", "utf8");
+  assert.match(registry, /auth_session_registry/);
+  assert.match(registry, /auth\\.jwt\\(\\)\\s*->>\\s*'session_id'/);
+  assert.match(registry, /interval '5 minutes'/);
+  assert.match(registry, /interval '8 hours'/);
+  assert.match(registry, /private\\.is_current_session_active\\(\\)/);
+  assert.doesNotMatch(registry, /pgrst\\.db_pre_request/);
+  assert.match(activation, /pgrst\\.db_pre_request/);
+  assert.match(activation, /notify pgrst, 'reload config'/);
+  assert.match(activation, /ALTER POLICY/);
 });
 
 test("Vercel and service-role Edge endpoints independently validate the user session", () => {
