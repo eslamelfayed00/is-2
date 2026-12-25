@@ -44,12 +44,21 @@ begin
   if v_ok is distinct from true then raise exception 'new session registration failed'; end if;
   if public.is_current_session_active() is distinct from true then raise exception 'new session is not active'; end if;
 
+  update private.auth_session_registry
+  set last_activity_at=statement_timestamp()-interval '4 minutes'
+  where session_id=v_session;
+  if public.register_current_session() is distinct from true then raise exception 'active session re-registration failed'; end if;
+  if (select last_activity_at > statement_timestamp()-interval '3 minutes' from private.auth_session_registry where session_id=v_session) then
+    raise exception 'session registration incorrectly refreshed the idle timer';
+  end if;
+
   perform set_config('request.path','session_fixture',true);
   perform private.enforce_active_auth_session();
 
   update private.auth_session_registry
   set last_activity_at=statement_timestamp()-interval '6 minutes'
   where session_id=v_session;
+  if public.register_current_session() is distinct from false then raise exception 'expired session was revived by registration'; end if;
   if public.touch_current_session() is distinct from false then raise exception 'expired idle session was renewed'; end if;
   if public.is_current_session_active() is distinct from false then raise exception 'idle session remained active'; end if;
 
