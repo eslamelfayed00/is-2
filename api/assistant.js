@@ -36,6 +36,15 @@ module.exports = async function handler(req, res) {
     });
     if (!userResponse.ok) return send(res, 401, { error: "انتهت جلسة الدخول. سجّل الدخول مرة أخرى." });
 
+    const sessionResponse = await fetch(SUPABASE_URL + "/rest/v1/rpc/is_current_session_active", {
+      method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: "{}"
+    });
+    if (!sessionResponse.ok || (await sessionResponse.json()) !== true) {
+      return send(res, 401, { error: "انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى." });
+    }
+
     const roleResponse = await fetch(SUPABASE_URL + "/rest/v1/rpc/get_my_is_motors_role", {
       method: "POST",
       headers: {
