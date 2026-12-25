@@ -54,8 +54,8 @@ as $function$
     where s.session_id = private.current_auth_session_id()
       and s.user_id = auth.uid()
       and s.revoked_at is null
-      and s.last_activity_at > clock_timestamp() - interval '5 minutes'
-      and s.absolute_expires_at > clock_timestamp()
+      and s.last_activity_at > statement_timestamp() - interval '5 minutes'
+      and s.absolute_expires_at > statement_timestamp()
   );
 $function$;
 
@@ -85,8 +85,8 @@ begin
     set last_activity_at = clock_timestamp()
     where private.auth_session_registry.user_id = excluded.user_id
       and private.auth_session_registry.revoked_at is null
-      and private.auth_session_registry.last_activity_at > clock_timestamp() - interval '5 minutes'
-      and private.auth_session_registry.absolute_expires_at > clock_timestamp()
+      and private.auth_session_registry.last_activity_at > statement_timestamp() - interval '5 minutes'
+      and private.auth_session_registry.absolute_expires_at > statement_timestamp()
   returning true into v_registered;
 
   return coalesce(v_registered, false);
@@ -112,8 +112,8 @@ begin
   where session_id = v_session_id
     and user_id = v_user_id
     and revoked_at is null
-    and last_activity_at > clock_timestamp() - interval '5 minutes'
-    and absolute_expires_at > clock_timestamp();
+    and last_activity_at > statement_timestamp() - interval '5 minutes'
+    and absolute_expires_at > statement_timestamp();
 
   return found;
 end;
