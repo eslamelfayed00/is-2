@@ -73,6 +73,7 @@ function createHarness(options = {}) {
     setInterval() { return 1; },
     clearInterval() {},
     session: { user: { id: "test-user" } },
+    db: { rpc: async () => ({ data: true, error: null }) },
     logout() { logoutCount += 1; }
   };
 
@@ -175,4 +176,34 @@ test("a logout broadcast logs out peer tabs", () => {
   b.api.startSessionGuard({ user: { id: "test-user" } });
   a.channel.postMessage({ type: "logout", userId: "test-user" });
   assert.equal(b.logoutCount, 1);
+});
+
+
+test("server session migration binds activity to auth session_id and enforces expiry", () => {
+  const migration = fs.readFileSync("supabase/migrations/20261225143000_server_session_enforcement.sql", "utf8");
+  assert.match(migration, /auth_session_registry/);
+  assert.match(migration, /auth\.jwt\(\)\s*->>\s*'session_id'/);
+  assert.match(migration, /interval '5 minutes'/);
+  assert.match(migration, /interval '8 hours'/);
+  assert.match(migration, /pgrst\.db_pre_request/);
+  assert.match(migration, /private\.is_current_session_active\(\)/);
+  assert.match(migration, /notify pgrst, 'reload config'/);
+});
+
+test("Vercel and service-role Edge endpoints independently validate the user session", () => {
+  for (const path of [
+    "api/assistant.js",
+    "api/push.js",
+    "supabase/functions/employee-attendance/index.ts",
+    "supabase/functions/hr-create-employee/index.ts"
+  ]) {
+    const code = fs.readFileSync(path, "utf8");
+    assert.match(code, /is_current_session_active/, path + " must validate active sessions");
+  }
+});
+
+test("logout waits for outstanding Supabase writes and revokes the current session", () => {
+  assert.match(source, /waitForPendingApiRequests/);
+  assert.match(source, /pendingApiRequests/);
+  assert.match(source, /revoke_current_session/);
 });
