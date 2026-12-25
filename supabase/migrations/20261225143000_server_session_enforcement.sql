@@ -81,15 +81,15 @@ begin
     v_session_id, v_user_id, clock_timestamp(), clock_timestamp(),
     clock_timestamp() + interval '8 hours'
   )
-  on conflict (session_id) do update
-    set last_activity_at = clock_timestamp()
-    where private.auth_session_registry.user_id = excluded.user_id
-      and private.auth_session_registry.revoked_at is null
-      and private.auth_session_registry.last_activity_at > statement_timestamp() - interval '5 minutes'
-      and private.auth_session_registry.absolute_expires_at > statement_timestamp()
-  returning true into v_registered;
+  on conflict (session_id) do nothing;
 
-  return coalesce(v_registered, false);
+  -- Repeated calls must never refresh an existing session. Only the dedicated
+  -- activity RPC may advance last_activity_at, and it enforces the idle window.
+  if found then
+    return true;
+  end if;
+
+  return private.is_current_session_active();
 end;
 $function$;
 
