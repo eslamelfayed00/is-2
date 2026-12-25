@@ -34,6 +34,10 @@ begin
   where s.setrole='authenticator'::regrole and setting like 'pgrst.db_pre_request=%'
   limit 1;
   if v_setting is null then raise exception 'PostgREST pre-request hook was not configured'; end if;
+  if pg_get_functiondef('private.enforce_active_auth_session()'::regprocedure) not like '%pg_advisory_xact_lock_shared%'
+     or pg_get_functiondef('private.enforce_active_auth_session()'::regprocedure) not like '%pg_advisory_xact_lock(%' then
+    raise exception 'session transaction locks are missing';
+  end if;
 
   insert into auth.users(id) values(v_user);
   perform set_config('request.jwt.claims',
@@ -76,9 +80,10 @@ begin
   where session_id=v_session;
   if public.is_current_session_active() is distinct from false then raise exception 'absolute session expiry was not enforced'; end if;
 
-  update private.auth_session_registry
-  set absolute_expires_at=statement_timestamp()+interval '1 hour', last_activity_at=statement_timestamp()
-  where session_id=v_session;
+  -- Even an expired session may revoke itself; this route takes the exclusive
+  -- transaction lock and waits for any in-flight shared-lock requests.
+  perform set_config('request.path','rpc/revoke_current_session',true);
+  perform private.enforce_active_auth_session();
   if public.revoke_current_session() is distinct from true then raise exception 'session revocation failed'; end if;
   if public.is_current_session_active() is distinct from false then raise exception 'revoked session remained active'; end if;
 end;
