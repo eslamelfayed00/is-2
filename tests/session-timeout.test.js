@@ -93,16 +93,16 @@ function createHarness(options = {}) {
   };
 }
 
-test("session guard uses five-minute idle, thirty-second warning, and eight-hour absolute limits", () => {
-  assert.match(guardSource, /SESSION_IDLE_LIMIT_MS\s*=\s*300000/);
+test("session guard uses three-minute idle, thirty-second warning, and eight-hour absolute limits", () => {
+  assert.match(guardSource, /SESSION_IDLE_LIMIT_MS\s*=\s*180000/);
   assert.match(guardSource, /SESSION_WARNING_MS\s*=\s*30000/);
   assert.match(guardSource, /SESSION_MAX_AGE_MS\s*=\s*28800000/);
 });
 
-test("warning appears at four minutes thirty seconds and idle logout occurs at five minutes", () => {
+test("warning appears at two minutes thirty seconds and idle logout occurs at three minutes", () => {
   const h = createHarness();
   h.api.startSessionGuard({ user: { id: "test-user" } });
-  h.clock.now += 270_000;
+  h.clock.now += 150_000;
   h.api.sessionGuardTick();
   assert.equal(h.api.getWarning().open, true);
   h.clock.now += 30_000;
@@ -113,9 +113,9 @@ test("warning appears at four minutes thirty seconds and idle logout occurs at f
 test("real user activity resets the idle countdown", () => {
   const h = createHarness();
   h.api.startSessionGuard({ user: { id: "test-user" } });
-  h.clock.now += 240_000;
+  h.clock.now += 120_000;
   h.api.recordSessionActivity();
-  h.clock.now += 240_000;
+  h.clock.now += 120_000;
   h.api.sessionGuardTick();
   assert.equal(h.logoutCount, 0);
   h.clock.now += 60_000;
@@ -139,9 +139,9 @@ test("activity in one tab refreshes the idle timer in another tab", () => {
   const b = createHarness({ clock, storage, bus });
   a.api.startSessionGuard({ user: { id: "test-user" } });
   b.api.startSessionGuard({ user: { id: "test-user" } });
-  clock.now += 240_000;
+  clock.now += 120_000;
   a.api.recordSessionActivity();
-  clock.now += 240_000;
+  clock.now += 120_000;
   b.api.sessionGuardTick();
   assert.equal(b.logoutCount, 0);
   clock.now += 60_000;
@@ -156,10 +156,10 @@ test("storage events provide cross-tab activity fallback without BroadcastChanne
   const b = createHarness({ clock, storage, disableBroadcast: true });
   a.api.startSessionGuard({ user: { id: "test-user" } });
   b.api.startSessionGuard({ user: { id: "test-user" } });
-  clock.now += 240_000;
+  clock.now += 120_000;
   a.api.recordSessionActivity();
   b.winEvents.storage({ key: b.api.keys.activity, newValue: storage.get(b.api.keys.activity) });
-  clock.now += 240_000;
+  clock.now += 120_000;
   b.api.sessionGuardTick();
   assert.equal(b.logoutCount, 0);
   clock.now += 60_000;
