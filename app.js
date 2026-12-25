@@ -613,6 +613,88 @@
     $("appShell").hidden = true;
     $("employeeShell").hidden = true;
   }
+  const SESSION_IDLE_LIMIT_MS=300000, SESSION_WARNING_MS=30000, SESSION_MAX_AGE_MS=28800000;
+  const SESSION_KEYS={user:"is-motors-session-user",started:"is-motors-session-started",activity:"is-motors-session-activity",logout:"is-motors-session-logout"};
+  let sessionGuardActive=false,sessionGuardUserId="",sessionStartedAt=0,sessionLastActivityAt=0,sessionGuardTimer=null,sessionChannel=null,sessionWarningDialog=null,sessionActivityListenersReady=false,sessionActivityBroadcastAt=0,sessionLogoutInProgress=false,lastPointerPosition=null;
+  function sessionRead(key){try{return localStorage.getItem(key);}catch(_){return null;}}
+  function sessionWrite(key,value){try{localStorage.setItem(key,value);}catch(_){}}
+  function clearSessionGuard(clearShared){
+    sessionGuardActive=false;sessionGuardUserId="";clearInterval(sessionGuardTimer);sessionGuardTimer=null;
+    if(sessionWarningDialog&&sessionWarningDialog.open)sessionWarningDialog.close();
+    if(sessionChannel){try{sessionChannel.close();}catch(_){}sessionChannel=null;}
+    if(clearShared)Object.values(SESSION_KEYS).forEach(key=>{try{localStorage.removeItem(key);}catch(_){}});
+  }
+  function ensureSessionWarning(){
+    if(sessionWarningDialog)return sessionWarningDialog;
+    const dialog=document.createElement("dialog");dialog.id="sessionTimeoutWarning";dialog.dir="rtl";
+    dialog.style.cssText="width:min(440px,calc(100% - 32px));border:1px solid #dbe4ef;border-radius:18px;padding:24px;background:#fff;color:#172338;box-shadow:0 24px 80px rgba(12,28,50,.28);font-family:Cairo,system-ui,sans-serif";
+    dialog.innerHTML='<h2 style="font-size:20px;margin:0 0 10px">تنبيه انتهاء الجلسة</h2><p id="sessionTimeoutMessage" style="line-height:1.8;margin:0 0 18px;color:#526176">سيتم تسجيل خروجك تلقائيًا خلال 30 ثانية بسبب عدم النشاط. احفظ أي بيانات غير محفوظة.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button id="sessionContinueBtn" type="button" style="border:0;border-radius:10px;padding:11px 18px;background:#1769aa;color:#fff;font:inherit;font-weight:700">استمرار العمل</button><button id="sessionLogoutNowBtn" type="button" style="border:1px solid #d5deea;border-radius:10px;padding:11px 18px;background:#f7f9fc;color:#334155;font:inherit">تسجيل الخروج الآن</button></div>';
+    dialog.addEventListener("cancel",event=>event.preventDefault());document.body.appendChild(dialog);
+    dialog.querySelector("#sessionContinueBtn").addEventListener("click",recordSessionActivity);
+    dialog.querySelector("#sessionLogoutNowBtn").addEventListener("click",()=>logout({scope:"local"}));
+    sessionWarningDialog=dialog;return dialog;
+  }
+  function showSessionWarning(message){const d=ensureSessionWarning();d.querySelector("#sessionTimeoutMessage").textContent=message;if(!d.open)d.showModal();}
+  function hideSessionWarning(){if(sessionWarningDialog&&sessionWarningDialog.open)sessionWarningDialog.close();}
+  function broadcastSessionMessage(message){if(sessionChannel){try{sessionChannel.postMessage(message);}catch(_){}}}
+  function receiveSessionActivity(at,userId){if(!sessionGuardActive||userId!==sessionGuardUserId||!Number.isFinite(at))return;if(at>sessionLastActivityAt)sessionLastActivityAt=at;if(Date.now()-sessionStartedAt<SESSION_MAX_AGE_MS)hideSessionWarning();}
+  function recordSessionActivity(){
+    if(!sessionGuardActive||!sessionGuardUserId)return;
+    const now=Date.now();sessionLastActivityAt=now;hideSessionWarning();
+    if(now-sessionActivityBroadcastAt<1500)return;sessionActivityBroadcastAt=now;
+    sessionWrite(SESSION_KEYS.activity,JSON.stringify({userId:sessionGuardUserId,at:now}));
+    broadcastSessionMessage({type:"activity",userId:sessionGuardUserId,at:now});
+  }
+  function sessionGuardTick(){
+    if(!sessionGuardActive||!session)return;
+    const now=Date.now(),maxAge=now-sessionStartedAt,idleAge=now-sessionLastActivityAt;
+    if(maxAge>=SESSION_MAX_AGE_MS||idleAge>=SESSION_IDLE_LIMIT_MS){logout({scope:"local"});return;}
+    if(idleAge>=SESSION_IDLE_LIMIT_MS-SESSION_WARNING_MS){
+      const seconds=Math.max(1,Math.ceil((SESSION_IDLE_LIMIT_MS-idleAge)/1000));
+      showSessionWarning("سيتم تسجيل خروجك تلقائيًا خلال "+seconds+" ثانية بسبب عدم النشاط. احفظ أي بيانات غير محفوظة.");
+    }else if(SESSION_MAX_AGE_MS-maxAge<=SESSION_WARNING_MS){
+      showSessionWarning("وصلت إلى الحد الأقصى لمدة الجلسة. سيتم تسجيل خروجك خلال 30 ثانية، ويلزم تسجيل الدخول من جديد.");
+    }else hideSessionWarning();
+  }
+  function startSessionGuard(authSession){
+    const userId=authSession&&authSession.user&&authSession.user.id;if(!userId)return;
+    if(sessionGuardActive&&sessionGuardUserId===userId)return;clearSessionGuard(false);
+    sessionGuardActive=true;sessionGuardUserId=userId;
+    const savedUser=sessionRead(SESSION_KEYS.user),savedStart=Number(sessionRead(SESSION_KEYS.started));
+    let savedActivity=null;try{const raw=sessionRead(SESSION_KEYS.activity);savedActivity=raw?JSON.parse(raw):null;}catch(_){}
+    sessionStartedAt=savedUser===userId&&savedStart>0?savedStart:Date.now();
+    sessionLastActivityAt=savedActivity&&savedActivity.userId===userId&&Number.isFinite(savedActivity.at)?savedActivity.at:Date.now();
+    if(sessionLastActivityAt>Date.now())sessionLastActivityAt=Date.now();
+    sessionWrite(SESSION_KEYS.user,userId);sessionWrite(SESSION_KEYS.started,String(sessionStartedAt));
+    if(!savedActivity||savedActivity.userId!==userId){sessionLastActivityAt=Date.now();sessionWrite(SESSION_KEYS.activity,JSON.stringify({userId,at:sessionLastActivityAt}));}
+    if(typeof BroadcastChannel!=="undefined"){
+      try{sessionChannel=new BroadcastChannel("is-motors-session-guard");sessionChannel.onmessage=event=>{
+        const data=event&&event.data;if(!data||data.userId!==sessionGuardUserId)return;
+        if(data.type==="activity")receiveSessionActivity(Number(data.at),data.userId);
+        if(data.type==="logout")logout({scope:"local",broadcast:false});
+      };}catch(_){sessionChannel=null;}
+    }
+    if(!sessionActivityListenersReady){
+      sessionActivityListenersReady=true;
+      document.addEventListener("pointerdown",recordSessionActivity,true);
+      document.addEventListener("keydown",recordSessionActivity,true);
+      document.addEventListener("touchstart",recordSessionActivity,{capture:true,passive:true});
+      document.addEventListener("wheel",recordSessionActivity,{capture:true,passive:true});
+      document.addEventListener("click",recordSessionActivity,true);
+      document.addEventListener("scroll",recordSessionActivity,true);
+      document.addEventListener("pointermove",event=>{
+        const point={x:event.clientX,y:event.clientY},previous=lastPointerPosition;lastPointerPosition=point;
+        if(previous&&Math.abs(point.x-previous.x)+Math.abs(point.y-previous.y)<8)return;recordSessionActivity();
+      },{capture:true,passive:true});
+      window.addEventListener("storage",event=>{
+        if(event.key===SESSION_KEYS.activity&&event.newValue){try{const data=JSON.parse(event.newValue);receiveSessionActivity(Number(data.at),data.userId);}catch(_){}}
+        if(event.key===SESSION_KEYS.logout&&event.newValue){try{const data=JSON.parse(event.newValue);if(sessionGuardActive&&data.userId===sessionGuardUserId)logout({scope:"local",broadcast:false});}catch(_){}}
+      });
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)sessionGuardTick();});
+      window.addEventListener("pageshow",sessionGuardTick);
+    }
+    clearInterval(sessionGuardTimer);sessionGuardTimer=setInterval(sessionGuardTick,1000);sessionGuardTick();
+  }
   function showLoading(message) {
     $("bootScreen").hidden = false;
     $("bootScreen").querySelector(".muted").textContent = message || "جاري الاتصال...";
@@ -723,6 +805,7 @@
     if (saving || (session && session.user && session.user.id === authSession.user.id && role)) return;
     showLoading("جارٍ التحقق من صلاحية الحساب...");
     session = authSession;
+    startSessionGuard(authSession);
     try {
       const roleResult = await db.rpc("get_my_is_motors_role");
       if (roleResult.error) throw roleResult.error;
@@ -5076,16 +5159,19 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     }catch(error){toast("تم التنزيل محلياً، لكن تعذر حفظ النسخة السحابية: "+error.message,"error");}
   }
 
-  async function logout() {
-    const result = await db.auth.signOut();
-    if (result.error) toast("تعذر تسجيل الخروج: "+result.error.message,"error");
+  async function logout(options) {
+    const settings=options||{};if(sessionLogoutInProgress)return;sessionLogoutInProgress=true;
+    const activeUserId=sessionGuardUserId||(session&&session.user&&session.user.id)||"";
+    if(settings.broadcast!==false&&activeUserId){const message={userId:activeUserId,at:Date.now()};sessionWrite(SESSION_KEYS.logout,JSON.stringify(message));broadcastSessionMessage({type:"logout",...message});}
+    clearSessionGuard(true);
+    try{const result=settings.scope==="local"?await db.auth.signOut({scope:"local"}):await db.auth.signOut();if(result.error)toast("تعذر تسجيل الخروج: "+result.error.message,"error");}
+    catch(error){toast("تعذر إكمال تسجيل الخروج: "+(error.message||"خطأ غير معروف"),"error");}
     if(notificationChannel){db.removeChannel(notificationChannel);notificationChannel=null;}
     if(coreRealtimeChannel){db.removeChannel(coreRealtimeChannel);coreRealtimeChannel=null;}
     if(hrRealtimeChannel){db.removeChannel(hrRealtimeChannel);hrRealtimeChannel=null;}
     if(employeeRealtimeChannel){db.removeChannel(employeeRealtimeChannel);employeeRealtimeChannel=null;}
     clearTimeout(coreRealtimeRefreshTimer);clearTimeout(hrRealtimeRefreshTimer);clearTimeout(employeeRealtimeRefreshTimer);
-    notificationRows=[];notificationPanelOpen=false;
-    session=null;role=null;recordId=null;state=emptyState();requests=[];showLogin();
+    notificationRows=[];notificationPanelOpen=false;session=null;role=null;recordId=null;state=emptyState();requests=[];showLogin();sessionLogoutInProgress=false;
   }
 
   function normalizeEgyptPhone(value){
@@ -6108,7 +6194,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
   db.auth.onAuthStateChange((event,authSession)=>{
     // A null INITIAL_SESSION can arrive while Supabase is restoring storage.
     // Only an explicit SIGNED_OUT event should clear the active app session.
-    if(event==="SIGNED_OUT"){session=null;role=null;showLogin();return;}
+    if(event==="SIGNED_OUT"){clearSessionGuard(true);session=null;role=null;showLogin();return;}
     if(authSession && event==="INITIAL_SESSION") {
       setTimeout(()=>boot(authSession),0);
     }
