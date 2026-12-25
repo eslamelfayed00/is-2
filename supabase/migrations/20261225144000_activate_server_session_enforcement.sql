@@ -45,15 +45,6 @@ grant execute on function private.enforce_active_auth_session() to authenticator
 grant execute on function private.is_current_session_active() to authenticated, service_role;
 grant execute on function private.current_auth_session_id() to authenticated, service_role;
 
-revoke all on function public.register_current_session() from public, anon;
-revoke all on function public.touch_current_session() from public, anon;
-revoke all on function public.is_current_session_active() from public, anon;
-revoke all on function public.revoke_current_session() from public, anon;
-
-grant execute on function public.register_current_session() to authenticated;
-grant execute on function public.touch_current_session() to authenticated;
-grant execute on function public.is_current_session_active() to authenticated, service_role;
-grant execute on function public.revoke_current_session() to authenticated;
 
 alter role authenticator set pgrst.db_pre_request = 'private.enforce_active_auth_session';
 notify pgrst, 'reload config';
@@ -111,7 +102,5 @@ begin
   end loop;
 end;
 $policy_guard$;
-
-commit;
 
 commit;
