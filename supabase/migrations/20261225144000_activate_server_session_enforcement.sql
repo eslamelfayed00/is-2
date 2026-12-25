@@ -12,17 +12,45 @@ as $function$
 declare
   v_role text := auth.jwt() ->> 'role';
   v_path text := coalesce(current_setting('request.path', true), '');
+  v_user_id uuid := auth.uid();
+  v_session_id uuid := private.current_auth_session_id();
+  v_lock_key bigint;
 begin
   -- Auth API and anonymous integrations are not user sessions.
   if v_role is distinct from 'authenticated' then
     return;
   end if;
 
-  -- A newly authenticated session must be able to register itself exactly once.
-  -- The registration RPC independently binds the row to auth.uid() and JWT session_id.
+  if v_user_id is null or v_session_id is null then
+    raise sqlstate 'PGRST' using
+      message = json_build_object(
+        'code', 'SESSION_EXPIRED',
+        'message', 'تعذر التحقق من جلسة الدخول. سجّل الدخول مرة أخرى.',
+        'details', null,
+        'hint', null
+      )::text,
+      detail = json_build_object('status', 401)::text;
+  end if;
+
+  v_lock_key := hashtextextended(v_user_id::text || ':' || v_session_id::text, 0);
+
+  -- Session registration participates in the same transaction lock, but is
+  -- exempt from the active-row check so a new login can create its row.
   if v_path in ('rpc/register_current_session', '/rpc/register_current_session') then
+    perform pg_advisory_xact_lock_shared(v_lock_key);
     return;
   end if;
+
+  -- Revocation takes the exclusive lock. It waits for all in-flight Data API
+  -- transactions in every tab to finish before marking the session revoked.
+  if v_path in ('rpc/revoke_current_session', '/rpc/revoke_current_session') then
+    perform pg_advisory_xact_lock(v_lock_key);
+    return;
+  end if;
+
+  -- Every other authenticated request holds a shared lock for its full DB
+  -- transaction, so revocation cannot cut across a financial write.
+  perform pg_advisory_xact_lock_shared(v_lock_key);
 
   if not private.is_current_session_active() then
     raise sqlstate 'PGRST' using
