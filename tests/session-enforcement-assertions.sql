@@ -39,6 +39,8 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub',v_user::text,'role','authenticated','session_id',v_session::text)::text, true);
   perform set_config('request.path','rpc/register_current_session',true);
+  -- A brand-new authenticated session is allowed through only to register itself.
+  perform private.enforce_active_auth_session();
 
   select public.register_current_session() into v_ok;
   if v_ok is distinct from true then raise exception 'new session registration failed'; end if;
