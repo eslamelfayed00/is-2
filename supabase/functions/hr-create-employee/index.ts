@@ -37,6 +37,8 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await userClient.auth.getUser(token);
     if (authError || !authData.user) return response(401, { error: "انتهت جلسة الدخول." }, origin);
+    const { data: sessionActive, error: sessionError } = await userClient.rpc("is_current_session_active");
+    if (sessionError || sessionActive !== true) return response(401, { error: "انتهت صلاحية الجلسة. سجّل الدخول مرة أخرى." }, origin);
     if (String(authData.user.email || "").toLowerCase() !== HR_MANAGER_EMAIL) {
       return response(403, { error: "إنشاء حسابات الموظفين متاح لمدير الموارد البشرية فقط." }, origin);
     }
