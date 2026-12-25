@@ -47,6 +47,39 @@
       try { window.localStorage.removeItem(key); } catch (_) {}
     }
   } : window.localStorage;
+  // Track outstanding Supabase writes so a timeout never abandons an in-flight
+  // database/storage/function request while the UI is being signed out.
+  const pendingApiRequests = new Set();
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    const requestUrl = typeof input === "string" ? input : (input && input.url) || "";
+    const requestMethod = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    const isSupabaseWrite = String(requestUrl).startsWith(CONFIG.url) &&
+      /\/(rest\/v1|storage\/v1\/object|functions\/v1)\//.test(String(requestUrl)) &&
+      ["POST","PUT","PATCH","DELETE"].includes(requestMethod);
+    const request = nativeFetch(input, init);
+    if (isSupabaseWrite) {
+      pendingApiRequests.add(request);
+      request.then(() => pendingApiRequests.delete(request), () => pendingApiRequests.delete(request));
+    }
+    return request;
+  };
+  async function waitForPendingApiRequests() {
+    let warned = false;
+    const warningAt = Date.now() + 15000;
+    while (pendingApiRequests.size || saving) {
+      if (!warned && Date.now() >= warningAt) {
+        warned = true;
+        try { const box = document.getElementById("loginError"); if (box) box.textContent = "جارٍ إكمال عملية الحفظ الجارية بأمان قبل إنهاء الجلسة..."; } catch (_) {}
+      }
+      const pending = Array.from(pendingApiRequests);
+      if (pending.length) {
+        await Promise.race([Promise.allSettled(pending), new Promise(resolve => setTimeout(resolve, 200))]);
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }
+  }
   const db = window.supabase.createClient(CONFIG.url, CONFIG.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage }
   });
@@ -615,7 +648,7 @@
   }
   const SESSION_IDLE_LIMIT_MS=300000, SESSION_WARNING_MS=30000, SESSION_MAX_AGE_MS=28800000;
   const SESSION_KEYS={user:"is-motors-session-user",started:"is-motors-session-started",activity:"is-motors-session-activity",logout:"is-motors-session-logout"};
-  let sessionGuardActive=false,sessionGuardUserId="",sessionStartedAt=0,sessionLastActivityAt=0,sessionGuardTimer=null,sessionChannel=null,sessionWarningDialog=null,sessionActivityListenersReady=false,sessionActivityBroadcastAt=0,sessionLogoutInProgress=false,lastPointerPosition=null;
+  let sessionGuardActive=false,sessionGuardUserId="",sessionStartedAt=0,sessionLastActivityAt=0,sessionGuardTimer=null,sessionChannel=null,sessionWarningDialog=null,sessionActivityListenersReady=false,sessionActivityBroadcastAt=0,sessionLogoutInProgress=false,lastPointerPosition=null,sessionServerHeartbeatAt=0,sessionHeartbeatInFlight=false;
   function sessionRead(key){try{return localStorage.getItem(key);}catch(_){return null;}}
   function sessionWrite(key,value){try{localStorage.setItem(key,value);}catch(_){}}
   function clearSessionGuard(clearShared){
@@ -638,9 +671,28 @@
   function hideSessionWarning(){if(sessionWarningDialog&&sessionWarningDialog.open)sessionWarningDialog.close();}
   function broadcastSessionMessage(message){if(sessionChannel){try{sessionChannel.postMessage(message);}catch(_){}}}
   function receiveSessionActivity(at,userId){if(!sessionGuardActive||userId!==sessionGuardUserId||!Number.isFinite(at))return;if(at>sessionLastActivityAt)sessionLastActivityAt=at;if(Date.now()-sessionStartedAt<SESSION_MAX_AGE_MS)hideSessionWarning();}
+  async function touchServerSession(){
+    if(!sessionGuardActive||!session||!session.user||sessionHeartbeatInFlight)return;
+    const now=Date.now();
+    if(now-sessionServerHeartbeatAt<30000)return;
+    sessionHeartbeatInFlight=true;
+    try{
+      const result=await db.rpc("touch_current_session");
+      if(result.error){
+        const message=String(result.error.message||"");
+        if(message.includes("SESSION_EXPIRED")||result.data===false)logout({scope:"local"});
+        else sessionServerHeartbeatAt=Date.now()-25000;
+        return;
+      }
+      if(result.data!==true){logout({scope:"local"});return;}
+      sessionServerHeartbeatAt=Date.now();
+    }catch(_){sessionServerHeartbeatAt=Date.now()-25000;}
+    finally{sessionHeartbeatInFlight=false;}
+  }
   function recordSessionActivity(){
     if(!sessionGuardActive||!sessionGuardUserId)return;
     const now=Date.now();sessionLastActivityAt=now;hideSessionWarning();
+    touchServerSession();
     if(now-sessionActivityBroadcastAt<1500)return;sessionActivityBroadcastAt=now;
     sessionWrite(SESSION_KEYS.activity,JSON.stringify({userId:sessionGuardUserId,at:now}));
     broadcastSessionMessage({type:"activity",userId:sessionGuardUserId,at:now});
@@ -659,7 +711,7 @@
   function startSessionGuard(authSession){
     const userId=authSession&&authSession.user&&authSession.user.id;if(!userId)return;
     if(sessionGuardActive&&sessionGuardUserId===userId)return;clearSessionGuard(false);
-    sessionGuardActive=true;sessionGuardUserId=userId;
+    sessionGuardActive=true;sessionGuardUserId=userId;sessionServerHeartbeatAt=Date.now();
     const savedUser=sessionRead(SESSION_KEYS.user),savedStart=Number(sessionRead(SESSION_KEYS.started));
     let savedActivity=null;try{const raw=sessionRead(SESSION_KEYS.activity);savedActivity=raw?JSON.parse(raw):null;}catch(_){}
     sessionStartedAt=savedUser===userId&&savedStart>0?savedStart:Date.now();
@@ -805,8 +857,14 @@
     if (saving || (session && session.user && session.user.id === authSession.user.id && role)) return;
     showLoading("جارٍ التحقق من صلاحية الحساب...");
     session = authSession;
-    startSessionGuard(authSession);
     try {
+      const registration = await db.rpc("register_current_session");
+      if (registration.error || registration.data !== true) {
+        const sessionError = new Error("انتهت صلاحية جلسة الدخول أو تعذر تأكيدها. سجّل الدخول مرة أخرى.");
+        sessionError.sessionRegistrationFailed = true;
+        throw sessionError;
+      }
+      startSessionGuard(authSession);
       const roleResult = await db.rpc("get_my_is_motors_role");
       if (roleResult.error) throw roleResult.error;
       role = roleResult.data;
@@ -894,6 +952,11 @@
       }
     } catch (error) {
       role = null;
+      if (error && error.sessionRegistrationFailed) {
+        clearSessionGuard(true);
+        session = null;
+        try { await db.auth.signOut({scope:"local"}); } catch (_) {}
+      }
       showLogin();
       $("loginError").textContent = error.message || "تعذر التحقق من صلاحية الحساب.";
       toast(error.message || "تعذر فتح النظام", "error");
@@ -5164,6 +5227,10 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const activeUserId=sessionGuardUserId||(session&&session.user&&session.user.id)||"";
     if(settings.broadcast!==false&&activeUserId){const message={userId:activeUserId,at:Date.now()};sessionWrite(SESSION_KEYS.logout,JSON.stringify(message));broadcastSessionMessage({type:"logout",...message});}
     clearSessionGuard(true);
+    showLoading("جارٍ إنهاء الجلسة وإكمال أي عملية حفظ جارية...");
+    try{await waitForPendingApiRequests();}catch(_){}
+    try{if(session){const revoked=await db.rpc("revoke_current_session");if(revoked.error)console.warn("session revoke check",revoked.error.code||"unknown");}}
+    catch(error){console.warn("session revoke check failed",error&&error.message||"unknown");}
     try{const result=settings.scope==="local"?await db.auth.signOut({scope:"local"}):await db.auth.signOut();if(result.error)toast("تعذر تسجيل الخروج: "+result.error.message,"error");}
     catch(error){toast("تعذر إكمال تسجيل الخروج: "+(error.message||"خطأ غير معروف"),"error");}
     if(notificationChannel){db.removeChannel(notificationChannel);notificationChannel=null;}
