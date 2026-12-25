@@ -65,12 +65,22 @@
     return request;
   };
   async function waitForPendingApiRequests() {
-    let warned = false;
+    let warned = false, quietSince = 0;
     const warningAt = Date.now() + 15000;
-    while (pendingApiRequests.size || saving) {
+    while (true) {
+      if (pendingApiRequests.size || saving) {
+        quietSince = 0;
+      } else if (!quietSince) {
+        quietSince = Date.now();
+      } else if (Date.now() - quietSince >= 500) {
+        return;
+      }
       if (!warned && Date.now() >= warningAt) {
         warned = true;
-        try { const box = document.getElementById("loginError"); if (box) box.textContent = "جارٍ إكمال عملية الحفظ الجارية بأمان قبل إنهاء الجلسة..."; } catch (_) {}
+        try {
+          const message = document.querySelector("#bootScreen .muted");
+          if (message) message.textContent = "جارٍ إكمال عملية الحفظ الجارية بأمان قبل إنهاء الجلسة...";
+        } catch (_) {}
       }
       const pending = Array.from(pendingApiRequests);
       if (pending.length) {
