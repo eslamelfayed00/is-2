@@ -185,10 +185,13 @@ test("server session migrations stage registry first and activate enforcement se
   assert.ok(registry.includes("auth_session_registry"));
   assert.ok(registry.includes("auth.jwt()"));
   assert.ok(registry.includes("session_id"));
-  assert.ok(registry.includes("interval"));
+  assert.ok(registry.includes("interval '5 minutes'"));
+  assert.ok(registry.includes("interval '8 hours'"));
   assert.ok(registry.includes("private.is_current_session_active"));
   assert.ok(!registry.includes("pgrst.db_pre_request"));
   assert.ok(activation.includes("pgrst.db_pre_request"));
+  assert.ok(activation.includes("pg_advisory_xact_lock_shared"));
+  assert.ok(activation.includes("pg_advisory_xact_lock("));
   assert.ok(activation.includes("notify pgrst"));
   assert.ok(activation.includes("ALTER POLICY"));
 });
