@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261220-irf1">
+  <link rel="stylesheet" href="./styles.css?v=20261228-irf-shield1">
   <link rel="manifest" href="./manifest.webmanifest">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
   <script defer src="https://unpkg.com/@supabase/supabase-js@2.119.2"></script>
@@ -41,7 +41,7 @@
 </head>
 <body>
   <div id="bootScreen" class="boot-screen">
-    <div class="brand-mark">IRF</div>
+    <img class="brand-mark" src="./assets/irf-motors-gold-shield.jpg" alt="IRF MOTORS">
     <div class="boot-title">ISLAM RAAFAT AL-FAYED MOTORS</div>
     <div class="muted">جاري الاتصال بالنظام وقاعدة البيانات...</div>
   </div>
@@ -49,7 +49,7 @@
   <main id="loginScreen" class="auth-screen" hidden>
     <section class="auth-card">
       <div class="auth-language"><label class="language-control"><span>Language / اللغة</span><select class="language-select" aria-label="Language"><option value="ar">العربية</option><option value="en">English</option></select></label></div>
-      <div class="brand-mark large">IRF</div>
+      <img class="brand-mark large" src="./assets/irf-motors-gold-shield.jpg" alt="IRF MOTORS">
       <p class="eyebrow">ISLAM RAAFAT AL-FAYED MOTORS MANAGEMENT</p>
       <h1>نظام الإدارة والحسابات</h1>
       <p class="muted auth-intro">سجّل الدخول للوصول إلى لوحة المعرض حسب صلاحية حسابك.</p>
@@ -70,7 +70,7 @@
   <main id="appShell" class="app-shell" hidden>
     <header class="topbar">
       <div class="brand-lockup">
-        <div class="brand-mark small">IRF</div>
+        <img class="brand-mark small" src="./assets/irf-motors-gold-shield.jpg" alt="IRF MOTORS">
         <div><strong>IRF MOTORS</strong><span>ISLAM RAAFAT AL-FAYED</span></div>
       </div>
       <div class="top-actions">
@@ -86,13 +86,7 @@
     <div class="admin-layout">
       <aside class="sidebar" aria-label="قائمة إدارة الموقع">
         <div class="sidebar-heading">
-          <div class="sidebar-brand-logo" aria-label="IRF MOTORS logo">
-            <svg viewBox="0 0 100 48" role="img" aria-hidden="true">
-              <path class="logo-main" d="M8 8H31 M19 8V39 M8 39H31 M39 8H56C67 8 68 23 56 25H39V8 M55 25L69 39 M76 8H98 M76 8V39 M76 23H94" />
-              <path class="logo-accent" d="M4 43L28 35 M65 8L73 2" />
-            </svg>
-            <span>MOTORS</span>
-          </div>
+          <div class="sidebar-brand-logo" aria-label="IRF MOTORS logo"><img src="./assets/irf-motors-gold-shield.jpg" alt="IRF MOTORS"></div>
           <p class="eyebrow">WORKSPACE</p>
           <strong>القائمة الرئيسية</strong>
           <span>اختر القسم الذي تريد إدارته</span>
@@ -129,7 +123,7 @@
       </aside>
 
       <div class="workspace-main">
-        <section class="showroom-hero" aria-label="ISLAM RAAFAT AL-FAYED MOTORS showroom banner"><div class="hero-brand">IRF MOTORS<small>ISLAM RAAFAT AL-FAYED • SHOWROOM & FINANCIAL MANAGEMENT</small></div><div class="hero-message"><strong>إدارة أذكى.. لنجاح أكبر</strong><span>كل تفاصيل معرضك في لوحة واحدة</span></div><div class="hero-date">لوحة المعرض الرئيسية</div></section>
+        <section class="showroom-hero" aria-label="ISLAM RAAFAT AL-FAYED MOTORS showroom banner"><div class="hero-brand"><img src="./assets/irf-motors-gold-shield.jpg" alt="IRF MOTORS"></div><div class="hero-message"><strong>إدارة أذكى.. لنجاح أكبر</strong><span>كل تفاصيل معرضك في لوحة واحدة</span></div><div class="hero-date">لوحة المعرض الرئيسية</div></section>
         <section class="welcome-strip">
           <div class="welcome-copy">
             <p class="eyebrow">لوحة التحكم</p>
@@ -156,7 +150,7 @@
   </main>
   <main id="employeeShell" class="app-shell employee-shell" hidden>
     <header class="topbar">
-      <div class="brand-lockup"><div class="brand-mark small">IRF</div><div><strong>IRF MOTORS</strong><span>ISLAM RAAFAT AL-FAYED • بوابة الموظف</span></div></div>
+      <div class="brand-lockup"><img class="brand-mark small" src="./assets/irf-motors-gold-shield.jpg" alt="IRF MOTORS"><div><strong>IRF MOTORS</strong><span>ISLAM RAAFAT AL-FAYED • بوابة الموظف</span></div></div>
       <div class="top-actions"><label class="language-control"><span class="sr-only">Language</span><select class="language-select" aria-label="Language"><option value="ar">العربية</option><option value="en">English</option></select></label><button id="employeeNotificationsEnableBtn" class="btn btn-outline btn-small" type="button">🔔 تفعيل الإشعارات</button><span class="role-badge user-badge">موظف</span><button id="employeeLogoutBtn" class="btn btn-ghost btn-small" type="button">خروج</button></div>
     </header>
     <section class="employee-card">
