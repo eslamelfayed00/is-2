@@ -1838,3 +1838,17 @@ body{background:#eef3ff;color:var(--text)}
 .recent-visual-panel .visual-tx-table{max-height:230px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .recent-visual-panel .visual-tx-head,.recent-visual-panel .visual-tx-row{padding-top:6px;padding-bottom:6px}
 @media(max-width:760px){.recent-visual-panel .visual-tx-table{max-height:190px}}
+
+
+/* IRF Motors original gold shield identity — visual-only assets. */
+.brand-mark{display:block!important;object-fit:contain!important;padding:0!important;border:0!important;border-radius:10px!important;background:#071a38!important;color:transparent!important;text-indent:-9999px!important;box-shadow:0 5px 16px rgba(7,26,56,.18)!important}
+.brand-mark::before,.brand-mark::after{content:none!important;display:none!important}
+.brand-mark.large{width:112px!important;height:76px!important;margin:0 auto 16px!important}
+.brand-mark.small{width:58px!important;height:48px!important}
+.boot-screen .brand-mark{width:112px!important;height:76px!important}
+.sidebar-brand-logo{padding:0!important;border:1px solid rgba(182,138,73,.34)!important;border-radius:10px!important;background:#071a38!important;overflow:hidden!important}
+.sidebar-brand-logo img{display:block;width:100%;height:100%;object-fit:contain}
+.showroom-hero .hero-brand{display:block!important;flex:0 0 150px!important;width:150px!important;height:100px!important;font-size:0!important;line-height:0!important}
+.showroom-hero .hero-brand img{display:block;width:100%;height:100%;object-fit:contain;border-radius:9px}
+.receipt-sheet::before{content:""!important;width:min(62vw,340px)!important;height:min(42vw,227px)!important;background:url("./assets/irf-motors-gold-shield.jpg") center/contain no-repeat!important;opacity:.10!important;transform:translate(-50%,-50%) rotate(-12deg)!important;color:transparent!important;font-size:0!important;letter-spacing:0!important}
+@media(max-width:760px){.showroom-hero .hero-brand{flex-basis:112px!important;width:112px!important;height:75px!important}.brand-mark.small{width:48px!important;height:43px!important}}
