@@ -1850,5 +1850,5 @@ body{background:#eef3ff;color:var(--text)}
 .sidebar-brand-logo img{display:block;width:100%;height:100%;object-fit:contain}
 .showroom-hero .hero-brand{display:block!important;flex:0 0 150px!important;width:150px!important;height:100px!important;font-size:0!important;line-height:0!important}
 .showroom-hero .hero-brand img{display:block;width:100%;height:100%;object-fit:contain;border-radius:9px}
-.receipt-sheet::before{content:""!important;width:min(62vw,340px)!important;height:min(42vw,227px)!important;background:url("./assets/irf-motors-gold-shield.jpg") center/contain no-repeat!important;opacity:.10!important;transform:translate(-50%,-50%) rotate(-12deg)!important;color:transparent!important;font-size:0!important;letter-spacing:0!important}
+.receipt-sheet::before{content:""!important;width:min(62vw,340px)!important;height:min(42vw,227px)!important;background:url("./assets/irf-motors-gold-shield.webp") center/contain no-repeat!important;opacity:.10!important;transform:translate(-50%,-50%) rotate(-12deg)!important;color:transparent!important;font-size:0!important;letter-spacing:0!important}
 @media(max-width:760px){.showroom-hero .hero-brand{flex-basis:112px!important;width:112px!important;height:75px!important}.brand-mark.small{width:48px!important;height:43px!important}}
