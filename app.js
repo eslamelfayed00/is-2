@@ -1739,11 +1739,18 @@
     return amount(car.paidAmount);
   }
   function carRemaining(car) { return isSoldCar(car) ? Math.max(0, amount(car.salePrice) - carPaid(car)) : 0; }
+  function carPurchasePaidAmount(carId,initialPayment=0) {
+    const rows=Array.isArray(financialTransactions)?financialTransactions:[];
+    const reversed=new Set(rows.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
+    const ledgerPaid=rows.filter(tx=>String(tx.car_id||"")===String(carId)&&tx.category==="car_purchase"&&!tx.reversal_of&&!reversed.has(String(tx.id)))
+      .reduce((sum,tx)=>sum+(tx.direction==="outflow"?amount(tx.amount):-amount(tx.amount)),0);
+    return Math.max(0,Math.max(amount(initialPayment),ledgerPaid));
+  }
   function debtRemaining(debt) {
     if(debt&&debt.sourceCarId){
-      const reversed=new Set(financialTransactions.filter(tx=>tx.reversal_of).map(tx=>String(tx.reversal_of)));
-      const paid=financialTransactions.filter(tx=>String(tx.car_id||"")===String(debt.sourceCarId)&&tx.category==="car_purchase"&&!reversed.has(String(tx.id))).reduce((sum,tx)=>sum+(tx.direction==="outflow"?amount(tx.amount):-amount(tx.amount)),0);
-      return Math.max(0,amount(debt.totalAmount)-Math.max(0,paid));
+      const car=(state.cars||[]).find(item=>String(item.id||"")===String(debt.sourceCarId));
+      const paid=carPurchasePaidAmount(debt.sourceCarId,car&&car.purchaseInitialPayment);
+      return Math.max(0,amount(debt.totalAmount)-paid);
     }
     return Math.max(0, amount(debt.totalAmount) - amount(debt.paidAmount));
   }
@@ -4749,11 +4756,21 @@ function fcAdd(){openFcForm();}function openFcCollect(id){const x=(state.finance
 
   function syncCarPurchaseDebt(car){
     state.debts=Array.isArray(state.debts)?state.debts:[];
-    const remaining=Math.max(0,amount(car.purchasePrice)-amount(car.purchaseInitialPayment));
+    const total=amount(car.purchasePrice);
+    const paid=Math.min(total,carPurchasePaidAmount(car.id,car.purchaseInitialPayment));
+    const remaining=Math.max(0,total-paid);
     const debtId=String(car.purchaseDebtId||("car-purchase-debt-"+car.id));car.purchaseDebtId=debtId;
     const index=state.debts.findIndex(item=>String(item.id)===debtId);
-    if(remaining<=0){if(index>=0)state.debts.splice(index,1);return;}
-    const debt={id:debtId,sourceCarId:String(car.id),partyName:String(car.sellerName||"بائع السيارة"),nature:"علينا (مستحق على المعرض)",description:"المتبقي من ثمن شراء "+String(car.model||"السيارة"),totalAmount:amount(car.purchasePrice),paidAmount:0,dueDate:"",status:"قيد المتابعة",phone:car.sellerPhone||"",notes:"ذمة مرتبطة بعقد شراء السيارة؛ تنخفض تلقائياً مع تسجيل سداد ثمن الشراء."};
+    if(remaining<=0){
+      if(index>=0)state.debts[index]=Object.assign({},state.debts[index],{
+        sourceCarId:String(car.id),partyName:String(car.sellerName||"بائع السيارة"),
+        nature:"علينا (مستحق على المعرض)",description:"ثمن شراء "+String(car.model||"السيارة")+" — مسدد بالكامل",
+        totalAmount:total,paidAmount:total,status:"تم السداد",
+        notes:"تم سداد كامل ثمن السيارة وفق حركات السداد المرتبطة بها."
+      });
+      return;
+    }
+    const debt={id:debtId,sourceCarId:String(car.id),partyName:String(car.sellerName||"بائع السيارة"),nature:"علينا (مستحق على المعرض)",description:"المتبقي من ثمن شراء "+String(car.model||"السيارة"),totalAmount:total,paidAmount:paid,dueDate:"",status:"قيد المتابعة",phone:car.sellerPhone||"",notes:"ذمة مرتبطة بعقد شراء السيارة؛ ينخفض المتبقي تلقائياً مع تسجيل سداد ثمن الشراء."};
     if(index>=0)state.debts[index]=Object.assign({},state.debts[index],debt);else state.debts.unshift(debt);
   }
 
