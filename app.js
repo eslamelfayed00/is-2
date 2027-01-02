@@ -2022,14 +2022,28 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
 
   function undatedFinancialRecords() {
     const groups = [
-      ["سيارات",state.cars || []],
-      ["فواتير مرورية",state.trafficInvoices || []],
-      ["مصروفات",state.expenses || []],
-      ["ذمم",state.debts || []],
-      ["رأس المال",state.capital || []],
-      ["حركة الشركاء",state.partnerMovements || []]
+      ["cars","سيارات",state.cars || []],
+      ["trafficInvoices","فواتير مرورية",state.trafficInvoices || []],
+      ["expenses","مصروفات",state.expenses || []],
+      ["debts","ذمم",state.debts || []],
+      ["capital","رأس المال",state.capital || []],
+      ["partnerMovements","حركة الشركاء",state.partnerMovements || []]
     ];
-    return groups.reduce((all,group)=>all.concat(group[1].filter(item=>!/^\d{4}-\d{2}-\d{2}$/.test(recordDate(item))).map(item=>group[0])),[]);
+    return groups.flatMap(group=>group[2].filter(item=>!/^\\d{4}-\\d{2}-\\d{2}$/.test(recordDate(item))).map(item=>({collection:group[0],label:group[1],item})));
+  }
+
+  function renderUndatedFinancialRecords() {
+    const rows=undatedFinancialRecords();
+    if(!rows.length)return "";
+    const detail=(collection,item)=>{
+      if(collection==="cars")return [item.model,item.chassis?"شاسيه "+item.chassis:"",item.customer?"العميل "+item.customer:"",amount(item.purchasePrice)>0?"شراء "+money(item.purchasePrice):""].filter(Boolean).join(" · ");
+      if(collection==="trafficInvoices")return [item.invoiceNumber?"فاتورة "+item.invoiceNumber:"",item.customer,item.description,money(item.customerAmount)].filter(Boolean).join(" · ");
+      if(collection==="expenses")return [item.category,item.description,item.recipient,money(item.amount)].filter(Boolean).join(" · ");
+      if(collection==="debts")return [item.partyName,item.description,item.nature,money(item.totalAmount)].filter(Boolean).join(" · ");
+      if(collection==="capital")return [item.partner,item.movementType,item.description,amount(item.deposited)>0?"وارد "+money(item.deposited):"",amount(item.withdrawn)>0?"منصرف "+money(item.withdrawn):"",amount(item.profitLossAmount)>0?"ربح/خسارة "+money(item.profitLossAmount):""].filter(Boolean).join(" · ");
+      return [item.partner,item.note,item.type,money(item.amount)].filter(Boolean).join(" · ");
+    };
+    return '<section class="panel section-gap"><div class="section-title-row"><div><h3>السجلات التي تحتاج تحديد تاريخ</h3><p class="panel-note">كل سجل ظاهر هنا هو سبب مباشر في منع التقفيل. أدخل التاريخ الصحيح من المستند الأصلي؛ لن يضع النظام تاريخًا تلقائيًا.</p></div>'+badge(rows.length+" سجل","warn")+'</div><div class="summary-list">'+rows.map(row=>'<div class="summary-line"><span><strong>'+esc(row.label)+'</strong><small class="sub-line">'+esc(detail(row.collection,row.item)||"سجل بلا تفاصيل إضافية")+'</small><small class="sub-line">رقم السجل: '+esc(row.item.id||"غير متاح")+'</small></span><button class="btn btn-outline btn-small" data-action="fix-undated-date" data-collection="'+esc(row.collection)+'" data-id="'+esc(row.item.id||"")+'">تحديد التاريخ</button></div>').join("")+'</div></section>';
   }
 
   function pendingRequestsForPeriod(startDate,endDate) {
@@ -2403,6 +2417,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     const monthOptions=monthNames.map((name,index)=>'<option value="'+(index+1)+'"'+(index+1===closeMonth?" selected":"")+'>'+name+'</option>').join("");
     const blockers=readiness.blockers.length ? '<div class="closing-alert"><strong>ملاحظات تمنع التقفيل</strong><ul>'+readiness.blockers.map(item=>'<li>'+esc(item)+'</li>').join("")+'</ul></div>' :
       '<div class="closing-ok">لا توجد طلبات موظفين معلقة أو سجلات مالية بلا تاريخ ضمن فحص الجاهزية.</div>';
+    const undatedRecordsPanel=readiness.missingDates?renderUndatedFinancialRecords():"";
     const action=locked
       ? (state.closings.annual[closeYear] ? '<span class="panel-note">السنة مقفلة؛ يجب إعادة فتح السنة أولاً.</span>' : '<button class="btn btn-outline" data-action="reopen-month">إعادة فتح الشهر بسبب موثّق</button>')
       : '<button class="btn btn-primary" data-action="close-month"'+(canClose?"":" disabled")+'>مراجعة وتقفيل الشهر</button>';
@@ -2419,7 +2434,7 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
       kpi("المتبقي المستحق",locked&&!hasSavedSnapshot?"غير متاح":money(snapshot.totalReceivables),"سيارات وذمم الفترة","gold")+
       '</div>'+
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>كشف المراجعة المالية</h3><p class="panel-note">راجع كل المبالغ قبل اعتماد الإغلاق.</p></div>'+badge(locked?(hasSavedSnapshot?"لقطة ثابتة":"تقفيل قديم بلا لقطة"):"معاينة قبل التقفيل",locked?"ok":"gold")+'</div>'+renderClosingSnapshot(locked&&!hasSavedSnapshot?null:snapshot)+'</section>'+
-      '<section class="panel section-gap"><div class="section-title-row"><div><h3>قائمة التحقق قبل الإقفال</h3><p class="panel-note">تُفحص الطلبات والسجلات التي لا تحمل تاريخًا.</p></div>'+action+'</div>'+blockers+'</section>'+
+      '<section class="panel section-gap"><div class="section-title-row"><div><h3>قائمة التحقق قبل الإقفال</h3><p class="panel-note">تُفحص الطلبات والسجلات التي لا تحمل تاريخًا.</p></div>'+action+'</div>'+blockers+'</section>'+undatedRecordsPanel+
       (locked?'<section class="panel section-gap"><h3>بيانات التقفيل</h3><div class="summary-list"><div class="summary-line"><span>نفّذ التقفيل</span><strong>'+esc(closure.closedBy||"غير مسجل")+'</strong></div><div class="summary-line"><span>وقت التقفيل</span><strong>'+esc(closure.closedAt||"غير متاح")+'</strong></div></div></section>':'')+
       renderClosingAuditLog("month",key);
   }
@@ -5308,6 +5323,40 @@ async function fcAdd(){const provider=prompt("البنك / شركة التموي
     renderNotificationPanel();
   });
   $("mainContent").addEventListener("click",async(event)=>{
+    const fixUndated=event.target.closest('[data-action="fix-undated-date"]');
+    if(fixUndated){
+      if(role!=="admin"||!recordId){toast("لا تتوفر صلاحية الإدارة أو سجل البيانات الحالي.","error");return;}
+      const collection=String(fixUndated.dataset.collection||"");
+      const allowed=["cars","trafficInvoices","expenses","debts","capital","partnerMovements"];
+      const item=(allowed.includes(collection)?(state[collection]||[]):[]).find(row=>String(row.id)===String(fixUndated.dataset.id||""));
+      if(!item){toast("السجل غير موجود؛ حدّث الشاشة وأعد الفحص.","error");return;}
+      const entered=window.prompt("أدخل التاريخ الصحيح لهذا السجل بصيغة YYYY-MM-DD. لن يتم تغيير أي مبلغ أو حركة خزينة:");
+      if(entered===null)return;
+      const date=String(entered).trim();
+      const match=date.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      if(!match){toast("صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD.","error");return;}
+      const parsed=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])));
+      if(parsed.getUTCFullYear()!==Number(match[1])||parsed.getUTCMonth()!==Number(match[2])-1||parsed.getUTCDate()!==Number(match[3])){toast("التاريخ غير صالح.","error");return;}
+      if(!window.confirm("سيتم حفظ التاريخ الذي أدخلته فقط داخل السجل المحدد. لن يتم تشغيل مزامنة دفتر الخزينة أو تعديل أي مبلغ. هل تؤكد؟"))return;
+      const previous=clone(state),before=clone(item);
+      const dateField=collection==="debts"&&!Object.prototype.hasOwnProperty.call(item,"date")?"dueDate":"date";
+      item[dateField]=date;
+      const payload=clone(state);
+      try{
+        const saved=await db.from("app_records").update({payload:payload,updated_at:new Date().toISOString()}).eq("id",recordId).select("id").maybeSingle();
+        if(saved.error)throw saved.error;
+        if(!saved.data||!saved.data.id)throw new Error("لم تؤكد قاعدة البيانات حفظ التاريخ.");
+        persistedState=clone(payload);
+        await writeAuditEvent({event_type:"update",entity_type:collection,entity_id:String(item.id),description:"تعديل تاريخ سجل بلا تاريخ من شاشة التقفيل الشهري فقط؛ دون مزامنة دفتر الخزينة.",before_data:before,after_data:clone(item)});
+        render();
+        toast("تم حفظ التاريخ فقط. لم يتم تعديل أي مبلغ أو حركة واردة أو منصرفة.","success");
+      }catch(error){
+        state=previous;
+        toast("لم يتم حفظ التاريخ: "+(error.message||"خطأ غير معروف"),"error");
+        render();
+      }
+      return;
+    }
     const globalResult=event.target.closest("[data-search-view]");
     if(globalResult){currentView=globalResult.dataset.searchView; $("globalSearch").value=""; render(); return;}
     if(event.target.closest('[data-action="open-rental-owners"]')){currentView="rentalOwners";render();return;}
