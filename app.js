@@ -154,7 +154,6 @@
       finish(input.value);
     });
     dialog.showModal();
-    if (typeof input.showPicker === "function") input.showPicker();
   });
   const num = (value) => {
     if (typeof value === "number") return Number.isFinite(value) ? value : 0;
