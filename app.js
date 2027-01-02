@@ -2424,6 +2424,85 @@ function fcAdd(){openFcForm();}function openFcCollect(id){const x=(state.finance
     toast("تمت إعادة فتح السنة. افتح الأشهر المطلوبة منفردة عند الحاجة.", "success");
   }
 
+  function renderMonthlyClosingDetails(startDate,endDate) {
+    const inPeriod = value => {
+      const date=String(value||"").slice(0,10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) && date>=startDate && date<=endDate;
+    };
+    const table = (title,headers,rows,emptyText) => {
+      const head='<thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead>';
+      const body=rows.length?'<tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody>':'<tbody><tr><td colspan="'+headers.length+'" class="panel-note">'+esc(emptyText||"لا توجد سجلات في الفترة المحددة.")+'</td></tr></tbody>';
+      return '<section class="closing-detail-block"><h4>'+esc(title)+'</h4><div class="table-wrap"><table class="data-table">'+head+body+'</table></div></section>';
+    };
+    const purchases=(state.cars||[]).filter(car=>inPeriod(recordDate(car)));
+    const purchaseRows=purchases.map(car=>{
+      const paid=Math.max(0,amount(car.purchasePrice)-carPurchaseRemaining(car));
+      return [esc(car.model||"سيارة"),esc(recordDate(car)),money(car.purchasePrice),money(paid),money(carPurchaseRemaining(car))];
+    });
+    const sales=(state.cars||[]).filter(car=>isSoldCar(car)&&inPeriod(car.saleDate||car.date));
+    const salesRows=sales.map(car=>{
+      const cost=amount(car.purchasePrice)+amount(car.prepCost);
+      const profit=amount(car.salePrice)-cost;
+      const collected=carPaid(car);
+      return [esc(car.model||"سيارة"),esc(String(car.saleDate||car.date||"").slice(0,10)),money(car.salePrice),money(cost),money(profit),money(collected),money(carRemaining(car))];
+    });
+    const expenses=(state.expenses||[]).filter(x=>inPeriod(x.date));
+    const expenseRows=expenses.map(x=>[esc(x.category||"غير محدد"),esc(x.description||""),esc(x.recipient||"—"),esc(String(x.date||"").slice(0,10)),money(x.amount)]);
+    const reversed=new Set(financialTransactions.filter(x=>x.reversal_of).map(x=>String(x.reversal_of)));
+    const activeTx=financialTransactions.filter(x=>!x.reversal_of&&!reversed.has(String(x.id))&&inPeriod(x.transaction_date));
+    const rentalTx=activeTx.filter(x=>["rental_income","rental_owner_payout","rental_expense"].includes(String(x.source_type||"")));
+    const rentalRows=rentalTx.map(x=>[
+      esc(String(x.transaction_date||"").slice(0,10)),
+      esc(x.source_type==="rental_income"?"تحصيل إيجار":(x.source_type==="rental_owner_payout"?"صرف مستحق المالك":"مصروف تأجير")),
+      esc((state.rentalCars||[]).find(car=>String(car.id)===String(x.car_id||""))?.model||x.description||"—"),
+      x.direction==="inflow"?"وارد":"منصرف",
+      money(x.amount)
+    ]);
+    const settlements=(state.rentalProfitSettlements||[]).filter(x=>inPeriod(x.date));
+    const settlementRows=settlements.map(x=>[
+      esc(String(x.date||"").slice(0,10)),
+      esc((state.rentalCars||[]).find(car=>String(car.id)===String(x.carId))?.model||"سيارة تأجير"),
+      esc(x.notes||x.description||"تسوية أرباح إيجار"),
+      money(x.amount)
+    ]);
+    const traffic=(state.trafficInvoices||[]).filter(x=>inPeriod(recordDate(x)));
+    const trafficRows=traffic.map(x=>{
+      const collected=(x.collections||[]).reduce((s,p)=>s+amount(p.amount),0);
+      return [esc(x.customerName||x.customer||"—"),esc(recordDate(x)),money(x.customerAmount),money(x.actualCost),money(collected),money(Math.max(0,amount(x.customerAmount)-collected))];
+    });
+    const debts=(state.debts||[]).filter(x=>inPeriod(x.dueDate||x.date));
+    const debtRows=debts.map(x=>[esc(x.personName||x.name||x.customer||x.creditor||"—"),esc(x.nature||x.type||"ذمة"),esc(String(x.dueDate||x.date||"").slice(0,10)),money(x.totalAmount),money(x.paidAmount),money(debtRemaining(x))]);
+    const finance=(state.financeCommissions||[]).filter(x=>inPeriod(x.disbursedDate));
+    const financeRows=finance.map(x=>[esc(x.provider||"—"),esc(x.customer||x.clientName||"—"),esc(x.disbursedDate||""),esc(x.status||"—"),money(x.commissionAmount),money(fcPaid(x)),money(fcLeft(x))]);
+    const cashRows=activeTx.map(x=>[
+      esc(String(x.transaction_date||"").slice(0,10)),
+      esc(transactionCategoryLabel(x.category,x.source_type,x.direction)),
+      esc(x.person_name||x.description||"—"),
+      x.direction==="inflow"?"وارد":"منصرف",
+      money(x.amount)
+    ]);
+    const reconciliations=cashReconciliations.filter(x=>inPeriod(x.reconciliation_date));
+    const reconciliationRows=reconciliations.map(x=>[
+      esc(x.reconciliation_date||""),
+      money(x.expected_cash),
+      money(x.counted_cash),
+      money(amount(x.counted_cash)-amount(x.expected_cash)),
+      esc(x.notes||"—")
+    ]);
+    return '<section class="panel section-gap closing-detail-review"><div class="section-title-row"><div><h3>التفاصيل التفصيلية لسجلات الفترة</h3><p class="panel-note">عرض مباشر للسجلات الحالية للقراءة فقط؛ لا ينشئ قيودًا ولا يغيّر الأرصدة أو لقطة التقفيل.</p></div><span class="badge badge-warn">مراجعة فقط</span></div>'+
+      table("مشتريات السيارات داخل الفترة",["السيارة","التاريخ","سعر الشراء","مدفوع حتى الآن","المتبقي الحالي"],purchaseRows)+
+      table("مبيعات السيارات داخل الفترة",["السيارة","تاريخ البيع","سعر البيع","التكلفة","ربح/خسارة السيارة","المحصل","المتبقي"],salesRows)+
+      table("مصروفات المعرض المسجلة",["البند","البيان","المستلم","التاريخ","المبلغ"],expenseRows)+
+      table("حركة التأجير داخل الفترة",["التاريخ","نوع الحركة","السيارة/البيان","الاتجاه","المبلغ"],rentalRows)+
+      table("تسويات أرباح الإيجار المسجلة",["التاريخ","السيارة","البيان","المبلغ"],settlementRows)+
+      table("الفواتير المرورية",["العميل","التاريخ","المستحق","التكلفة","المحصل","المتبقي"],trafficRows)+
+      table("الذمم المسجلة في الفترة",["الطرف","النوع","التاريخ","الإجمالي","المدفوع المسجل","المتبقي الحالي"],debtRows)+
+      table("عمولات التمويل",["الجهة","العميل","تاريخ الصرف","الحالة","العمولة","المحصل","المتبقي"],financeRows)+
+      table("دفتر الحركة النقدية والبنكية",["التاريخ","نوع الحركة","البيان","الاتجاه","المبلغ"],cashRows)+
+      table("مطابقات الخزينة اليومية",["التاريخ","الرصيد المتوقع","الرصيد الفعلي","الفرق","ملاحظات"],reconciliationRows,"لا توجد مطابقات مسجلة لهذه الفترة؛ هذا لا يثبت وجود عجز نقدي.")+
+      '<p class="panel-note">تنبيه محاسبي: أعمدة «المتبقي الحالي» و«المدفوع حتى الآن» تعكس الحالة الحالية للسجل عند فتح الشاشة، وليست بالضرورة لقطة تاريخية كما كانت في يوم التقفيل. لا تعتمدها كأرصدة تاريخية دون مطابقة.</p></section>';
+  }
+
   function renderMonthlyClosing() {
     const key = closeYear+"-"+String(closeMonth).padStart(2,"0");
     const bounds = monthDateRange(key);
@@ -2459,6 +2538,7 @@ function fcAdd(){openFcForm();}function openFcCollect(id){const x=(state.finance
       kpi("المتبقي المستحق",locked&&!hasSavedSnapshot?"غير متاح":money(snapshot.totalReceivables),"سيارات وذمم الفترة","gold")+
       '</div>'+
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>كشف المراجعة المالية</h3><p class="panel-note">راجع كل المبالغ قبل اعتماد الإغلاق.</p></div>'+badge(locked?(hasSavedSnapshot?"لقطة ثابتة":"تقفيل قديم بلا لقطة"):"معاينة قبل التقفيل",locked?"ok":"gold")+'</div>'+renderClosingSnapshot(locked&&!hasSavedSnapshot?null:snapshot)+'</section>'+
+      renderMonthlyClosingDetails(bounds.start,bounds.end)+
       '<section class="panel section-gap"><div class="section-title-row"><div><h3>قائمة التحقق قبل الإقفال</h3><p class="panel-note">تُفحص الطلبات والسجلات التي لا تحمل تاريخًا.</p></div>'+action+'</div>'+blockers+'</section>'+undatedRecordsPanel+
       (locked?'<section class="panel section-gap"><h3>بيانات التقفيل</h3><div class="summary-list"><div class="summary-line"><span>نفّذ التقفيل</span><strong>'+esc(closure.closedBy||"غير مسجل")+'</strong></div><div class="summary-line"><span>وقت التقفيل</span><strong>'+esc(closure.closedAt||"غير متاح")+'</strong></div></div></section>':'')+
       renderClosingAuditLog("month",key);
